@@ -88,3 +88,11 @@ export async function getActiveDiet(sb: SupabaseClient, studentId: string): Prom
 }
 
 export { numFood };
+
+/** Nombres de los ejercicios que aparecen en las series (incluye reemplazos). */
+export async function namesFor(sb: SupabaseClient, logs: { exercise_id: string }[]): Promise<Record<string, string>> {
+  const ids = [...new Set(logs.map((l) => l.exercise_id))];
+  if (!ids.length) return {};
+  const { data } = await sb.from('exercises').select('id,name').in('id', ids);
+  return Object.fromEntries((data ?? []).map((e: { id: string; name: string }) => [e.id, e.name]));
+}

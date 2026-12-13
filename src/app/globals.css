@@ -407,3 +407,12 @@ html.kb-open .tabbar, html.kb-open .active-workout-bar { display: none; }
 html.kb-open .rest-timer { bottom: 0; }
 /* Fuerza a iOS a reubicar las barras fijas después de cerrar el teclado. */
 html.vv-reflow .tabbar, html.vv-reflow .rest-timer, html.vv-reflow .active-workout-bar, html.vv-reflow .topbar { transform: translateZ(0); }
+
+/* Registro diario de entrenamientos */
+.daylog { padding-top: 14px; padding-bottom: 14px; }
+.daylog-head { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+.daylog-head:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+.daylog-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daylog-caret { font-size: 1.1rem; color: var(--graphite-2); }
+.daylog-ex { padding-bottom: 8px; border-bottom: 1px dashed var(--rule); min-width: 0; overflow-wrap: anywhere; }
+.daylog-ex:last-of-type { border-bottom: 0; }

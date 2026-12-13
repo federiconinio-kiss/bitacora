@@ -19,6 +19,7 @@ Web app para profe y alumnos. Funciona en el celular (se puede instalar como app
 - Si la máquina está ocupada, elige una de las opciones de reemplazo que dejó el profe.
 - Ve el video y la pauta técnica de cada ejercicio.
 - Historial semanal, agrupado por día de entrenamiento (por ejemplo, tren superior) y dentro de cada día por ejercicio: peso máximo, volumen y repeticiones.
+- **Registro por día**: cada día que entrenó, con el día de la rutina, cuánto duró, cómo terminó y cada serie (peso × reps, salteadas con su motivo y lo que quedó sin hacer). También lo ve el profe en la ficha del alumno.
 - Mediciones cada 2 semanas (peso, cintura, pecho, cadera, brazo, muslo y % de grasa), con aviso cuando toca medirse.
 - Edita su nombre, edad y teléfono, y cambia su contraseña.
 - **Doble progresión:** cuando completa todas las series en el tope del rango con la carga pautada, la app le avisa al profe. Cuando el profe aprueba, el alumno ve un festejo con sello y confeti, y la carga nueva ya queda en su planilla.
@@ -33,7 +34,7 @@ Web app para profe y alumnos. Funciona en el celular (se puede instalar como app
   - Ordenar, duplicar y publicar rutinas.
 - Biblioteca de 130 ejercicios en español con pauta técnica. A cada ejercicio le pegás el link de YouTube que prefieras (o un video tuyo) y se ve embebido.
 - Bandeja de **avisos de progresión**: elegís cuánto sumar (+1, +2, +2,5, +5, +10 o cualquier otro valor), dejás una nota y aprobás o mantenés la carga. El alumno se entera al abrir la app.
-- Historial de cada alumno en modo lectura: gráficos semanales por ejercicio y medidas.
+- Historial de cada alumno en modo lectura: registro por día, gráficos semanales por ejercicio y medidas.
 - Lista de alumnos que no entrenan hace más de 7 días.
 
 **Seguridad:** login con email y contraseña, y recuperación por mail (el link funciona aunque se abra en otro dispositivo). Toda la seguridad está en la base de datos (Row Level Security):

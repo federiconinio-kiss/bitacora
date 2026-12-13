@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { DietCheckin, DietPlan, FoodLog, FullRoutine, Measurement, Profile, SetLog, TrainingInfo } from '@/lib/types';
+import type { DietCheckin, DietPlan, FoodLog, FullRoutine, Measurement, Profile, SetLog, TrainingInfo, WorkoutSession } from '@/lib/types';
 import NutritionHistory from './NutritionHistory';
 import { GOALS } from '@/lib/nutrition';
 import { planTarget } from '@/lib/diet';
@@ -11,13 +11,14 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { daysBetween, fmtDate, initials, num, todayISO } from '@/lib/utils';
 import { confirmAndDeleteRoutine, duplicateRoutine } from '@/lib/routineOps';
 import { MeasurementsHistory, TrainingHistory } from '@/components/History';
+import DailyLog from '@/components/DailyLog';
 import { IconBack } from '@/components/Icons';
 import { deleteStudent, sendAccessEmail, setStudentActive, setTempPassword } from '../../actions';
 
 type Tab = 'rutinas' | 'historial' | 'nutricion' | 'datos';
 
-export default function StudentDetail({ student, routines, logs, measurements, initialTab, trainingInfo, diets, foodLogs, checkins }: {
-  student: Profile; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; initialTab: Tab; trainingInfo: TrainingInfo | null; diets: DietPlan[]; foodLogs: FoodLog[]; checkins: DietCheckin[];
+export default function StudentDetail({ student, routines, logs, measurements, initialTab, trainingInfo, diets, foodLogs, checkins, sessions, exerciseNames }: {
+  student: Profile; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; initialTab: Tab; trainingInfo: TrainingInfo | null; diets: DietPlan[]; foodLogs: FoodLog[]; checkins: DietCheckin[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>;
 }) {
   const [level, setLevel] = useState(trainingInfo?.level ?? null);
   const router = useRouter();
@@ -187,7 +188,7 @@ export default function StudentDetail({ student, routines, logs, measurements, i
         </div>
       )}
 
-      {tab === 'historial' && <TrainerHistory routines={routines} logs={logs} measurements={measurements} />}
+      {tab === 'historial' && <TrainerHistory routines={routines} logs={logs} measurements={measurements} sessions={sessions} exerciseNames={exerciseNames} />}
 
       {tab === 'datos' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -223,14 +224,16 @@ export default function StudentDetail({ student, routines, logs, measurements, i
   );
 }
 
-function TrainerHistory({ routines, logs, measurements }: { routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[] }) {
+function TrainerHistory({ routines, logs, measurements, sessions, exerciseNames }: { routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string> }) {
   const [rid, setRid] = useState(routines.find((r) => r.published)?.id ?? routines[0]?.id ?? '');
-  const [tab, setTab] = useState<'ent' | 'med'>('ent');
+  const [tab, setTab] = useState<'dia' | 'ent' | 'med'>('dia');
+  const dayTitles = useMemo(() => Object.fromEntries(routines.flatMap((r) => r.days.flatMap((d) => d.exercises.map((e) => [e.id, d.title])))), [routines]);
   const routine = routines.find((r) => r.id === rid);
   return (
     <div className="stack-lg">
       <div className="row wrap">
         <div className="chips">
+          <button className={`chip ${tab === 'dia' ? 'on' : ''}`} onClick={() => setTab('dia')}>Por día</button>
           <button className={`chip ${tab === 'ent' ? 'on' : ''}`} onClick={() => setTab('ent')}>Entrenamiento (semanal)</button>
           <button className={`chip ${tab === 'med' ? 'on' : ''}`} onClick={() => setTab('med')}>Medidas (cada 2 semanas)</button>
         </div>
@@ -241,7 +244,7 @@ function TrainerHistory({ routines, logs, measurements }: { routines: FullRoutin
         )}
         <span className="tag ink">sólo lectura</span>
       </div>
-      {tab === 'ent' ? (routine ? <TrainingHistory routine={routine} logs={logs} /> : <div className="sheet plain empty">Sin rutinas.</div>) : <MeasurementsHistory items={measurements} />}
+      {tab === 'dia' ? <DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} /> : tab === 'ent' ? (routine ? <TrainingHistory routine={routine} logs={logs} /> : <div className="sheet plain empty">Sin rutinas.</div>) : <MeasurementsHistory items={measurements} />}
     </div>
   );
 }
