@@ -818,6 +818,57 @@ begin
   perform cron.schedule('entrenamientos-sin-finalizar', '*/5 * * * *', 'select public.notify_stale_sessions()');
 end $$;
 
+-- ---------------------------------------------------------------------
+-- Aviso de "descanso terminado": la app guarda cuándo termina el descanso
+-- y la base manda la notificación aunque la app esté cerrada o en segundo plano.
+-- ---------------------------------------------------------------------
+create table if not exists public.rest_alarms (
+  student_id uuid primary key references public.profiles(id) on delete cascade default auth.uid(),
+  fire_at    timestamptz not null,
+  label      text not null default '',
+  url        text not null default '/alumno',
+  sent_at    timestamptz
+);
+create index if not exists rest_alarms_due_idx on public.rest_alarms(fire_at) where sent_at is null;
+alter table public.rest_alarms enable row level security;
+drop policy if exists rest_alarms_own on public.rest_alarms;
+create policy rest_alarms_own on public.rest_alarms for all to authenticated
+  using (student_id = auth.uid()) with check (student_id = auth.uid());
+grant select, insert, update, delete on public.rest_alarms to authenticated;
+
+create or replace function public.fire_rest_alarms()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_url text := (select value from public.app_config where key = 'site_url');
+  v_secret text := (select value from public.app_config where key = 'cron_secret');
+  r record;
+  n int := 0;
+begin
+  if v_url is null or v_secret is null then return 0; end if;
+  for r in
+    update public.rest_alarms set sent_at = now()
+     where sent_at is null and fire_at <= now() and fire_at > now() - interval '2 minutes'
+    returning student_id, label, url
+  loop
+    perform net.http_post(
+      url := v_url || '/api/cron/rest-push',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secret),
+      body := jsonb_build_object('student_id', r.student_id, 'label', r.label, 'url', r.url)
+    );
+    n := n + 1;
+  end loop;
+  -- limpieza de avisos viejos
+  delete from public.rest_alarms where fire_at < now() - interval '1 day';
+  return n;
+end $$;
+revoke execute on function public.fire_rest_alarms() from public, anon, authenticated;
+
+do $$
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'descanso-terminado';
+  perform cron.schedule('descanso-terminado', '5 seconds', 'select public.fire_rest_alarms()');
+end $$;
+
 -- =====================================================================
 -- ALIMENTOS CREADOS POR PROFE Y ALUMNOS: recetas y productos comerciales
 -- =====================================================================

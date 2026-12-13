@@ -226,6 +226,26 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
     return () => document.removeEventListener('click', onClick, true);
   }, [active, progress.complete]);
 
+  // Aviso de "descanso terminado" fuera de la app: la base manda la notificación
+  // cuando llega fire_at. Si la app está a la vista al terminar, lo cancela
+  // (ya suena y vibra acá) para no avisar dos veces.
+  const hadRest = useRef(false);
+  useEffect(() => {
+    if (rest) {
+      hadRest.current = true;
+      sb.from('rest_alarms').upsert({ fire_at: new Date(rest.endAt).toISOString(), label: rest.label, url: `/alumno/dia/${day.id}`, sent_at: null }, { onConflict: 'student_id' })
+        .then(() => {}, () => {});
+      const t = setTimeout(() => {
+        if (document.visibilityState === 'visible') sb.from('rest_alarms').delete().is('sent_at', null).then(() => {}, () => {});
+      }, Math.max(0, rest.endAt - Date.now() - 1500));
+      return () => clearTimeout(t);
+    }
+    if (hadRest.current) {
+      hadRest.current = false;
+      sb.from('rest_alarms').delete().is('sent_at', null).then(() => {}, () => {});
+    }
+  }, [rest, sb, day.id]);
+
   // ------------------------------ Series ------------------------------
   function startRest(rex: Rex, n: number) {
     const secs = rex.rest_seconds ?? 90;
