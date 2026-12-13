@@ -10,7 +10,7 @@ import Celebration from '@/components/Celebration';
 import Modal from '@/components/Modal';
 import { notify } from '@/lib/notify';
 import RestTimer, { type Rest } from '@/components/RestTimer';
-import { enqueue, flushQueue, isNetworkError, readQueue, setKey, type PendingOp, type SetRow } from '@/lib/offlineSets';
+import { dropQueued, enqueue, flushQueue, isNetworkError, readQueue, setKey, type PendingOp, type SetRow } from '@/lib/offlineSets';
 import { SKIP_REASONS, dayProgress, finishSession, fmtDuration, startSession, writeActive } from '@/lib/workout';
 import { IconCheck, IconSwap } from '@/components/Icons';
 
@@ -58,6 +58,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
   const [now, setNow] = useState(() => Date.now());
   const [modal, setModal] = useState<
     | { kind: 'finish' }
+    | { kind: 'discard' }
     | { kind: 'leave'; href: string }
     | { kind: 'stale' }
     | { kind: 'skip'; rex: Rex; sets: number[] }
@@ -168,6 +169,31 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
   async function start() {
     const s = await ensureSession();
     if (s) flash('▶ ¡Arrancamos! El cronómetro está corriendo');
+  }
+
+  const [discarding, setDiscarding] = useState(false);
+  async function discard() {
+    if (!session || discarding) return;
+    setDiscarding(true);
+    try {
+      const { error } = await sb.rpc('discard_workout', { p_session: session.id });
+      if (error) throw error;
+      setQueued(dropQueued(day.exercises.map((e) => e.id), date));
+      setRest(null);
+      setCells({});
+      setSkips({});
+      setChosen({});
+      saved.current = {};
+      writeActive(null);
+      setSession(null);
+      setModal(null);
+      flash('Entrenamiento descartado');
+      router.refresh();
+    } catch (e) {
+      flash(isNetworkError(e as Error) ? 'Sin señal: descartalo cuando vuelva la conexión.' : 'No se pudo descartar. Probá de nuevo.');
+    } finally {
+      setDiscarding(false);
+    }
   }
 
   async function reopen() {
@@ -523,6 +549,9 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
       {active && !progress.complete && day.exercises.length > 0 && (
         <button className="btn block" onClick={() => setModal({ kind: 'finish' })}>Finalizar entrenamiento</button>
       )}
+      {active && (
+        <button className="btn ghost block" style={{ color: 'var(--red)' }} onClick={() => setModal({ kind: 'discard' })}>Descartar entrenamiento (lo inicié por error)</button>
+      )}
 
       <RestTimer rest={rest} onChange={setRest} />
       {toast && <div className="toast" role="status">{toast}</div>}
@@ -559,6 +588,24 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
         </Modal>
       )}
 
+      {modal?.kind === 'discard' && (
+        <Modal title="¿Descartar el entrenamiento?" onClose={() => setModal(null)}>
+          <div className="stack">
+            <p style={{ margin: 0 }}>
+              {progress.done + progress.skipped > 0
+                ? <>{progress.done + progress.skipped === 1 ? 'Se borra ' : 'Se borran '}<b>{progress.done + progress.skipped === 1 ? 'la serie que cargaste' : `las ${progress.done + progress.skipped} series que cargaste`}</b> hoy en {day.title} y el entrenamiento no queda registrado.</>
+                : <>El entrenamiento no queda registrado.</>}
+              {' '}Tu profe no lo va a ver.
+            </p>
+            <p className="small muted" style={{ margin: 0 }}>No se puede deshacer. Si querés, después lo podés iniciar de nuevo.</p>
+            <div className="row wrap">
+              <button className="btn primary" onClick={() => setModal(null)}>No, sigo entrenando</button>
+              <button className="btn danger" disabled={discarding} onClick={discard}>{discarding ? 'Descartando…' : 'Sí, descartar'}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {modal?.kind === 'leave' && (
         <Modal title="Tenés un entrenamiento en curso" onClose={() => setModal(null)}>
           <div className="stack">
@@ -566,6 +613,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
             <div className="stack" style={{ gap: 8 }}>
               <button className="btn primary block" onClick={() => { const h = modal.href; setModal(null); leaving.current = true; router.push(h); }}>Ver otra sección (sigo entrenando)</button>
               <button className="btn danger block" onClick={() => { const h = modal.href; setModal(null); doFinish('manual', h); }}>Finalizar el entrenamiento</button>
+              <button className="btn ghost block" style={{ color: 'var(--red)' }} onClick={() => setModal({ kind: 'discard' })}>Descartarlo (lo inicié por error)</button>
               <button className="btn ghost block" onClick={() => setModal(null)}>Cancelar</button>
             </div>
           </div>

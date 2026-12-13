@@ -772,6 +772,26 @@ returns void language sql security definer set search_path = public as $$
 $$;
 grant execute on function public.mark_sessions_seen(uuid[]) to authenticated;
 
+-- El alumno descarta un entrenamiento iniciado por error: se borran la sesión,
+-- las series de ese día y fecha y el pedido de progresión que hayan disparado.
+create or replace function public.discard_workout(p_session uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  s public.workout_sessions%rowtype;
+begin
+  select * into s from public.workout_sessions where id = p_session and student_id = auth.uid();
+  if not found then raise exception 'Entrenamiento no encontrado'; end if;
+  delete from public.progression_requests
+   where student_id = s.student_id and status = 'pending' and triggered_on = s.performed_on
+     and routine_exercise_id in (select id from public.routine_exercises where day_id = s.day_id);
+  delete from public.set_logs
+   where student_id = s.student_id and performed_on = s.performed_on
+     and routine_exercise_id in (select id from public.routine_exercises where day_id = s.day_id);
+  delete from public.workout_sessions where id = s.id;
+end $$;
+revoke execute on function public.discard_workout(uuid) from public, anon;
+grant execute on function public.discard_workout(uuid) to authenticated;
+
 -- ---------------------------------------------------------------------
 -- Aviso de "entrenamiento sin finalizar" a la 1,5 h (pg_cron + pg_net).
 -- La app guarda su dirección (site_url) la primera vez que alguien activa

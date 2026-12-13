@@ -34,6 +34,18 @@ export function enqueue(op: PendingOp) {
   return q.length;
 }
 
+/** Saca de la cola las operaciones de unos ejercicios en una fecha (al descartar un entrenamiento). */
+export function dropQueued(rexIds: string[], date: string) {
+  const ids = new Set(rexIds);
+  const q = readQueue().filter((op) => {
+    const rex = op.type === 'upsert' ? op.row.routine_exercise_id : op.routine_exercise_id;
+    const d = op.type === 'upsert' ? op.row.performed_on : op.performed_on;
+    return !(ids.has(rex) && d === date);
+  });
+  writeQueue(q);
+  return q.length;
+}
+
 /** Error de conexión (y no de permisos o datos inválidos). */
 export function isNetworkError(err: { message?: string } | null | undefined) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;

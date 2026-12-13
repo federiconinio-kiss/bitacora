@@ -416,3 +416,5 @@ html.vv-reflow .tabbar, html.vv-reflow .rest-timer, html.vv-reflow .active-worko
 .daylog-caret { font-size: 1.1rem; color: var(--graphite-2); }
 .daylog-ex { padding-bottom: 8px; border-bottom: 1px dashed var(--rule); min-width: 0; overflow-wrap: anywhere; }
 .daylog-ex:last-of-type { border-bottom: 0; }
+/* Con el temporizador de descanso abierto, que lo último de la página no quede tapado */
+.shell:has(.rest-timer) { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
