@@ -1,39 +1,6 @@
 import 'server-only';
-// Resumen de la "Guía de hipertrofia" de Fede (Notion) para la IA.
-// Si la guía cambia en Notion, actualizar este texto y src/lib/templates.ts.
-
-export const GUIDE_PRINCIPLES = `MARCO "Guía de hipertrofia de Fede". Es la guía propia de Fede, basada en The Muscle and Strength Pyramid (Helms, Valdez y Morgan) con sus propias reglas. Cuando uses este marco, evaluá la rutina como la evaluaría Fede con su guía y citá la regla concreta de la guía en el motivo de cada sugerencia (por ejemplo "Guía: el rumano nunca al fallo").
-
-Nivel según cómo progresa, no según los años: principiante = sube carga o reps casi cada sesión (cuerpo completo 3 días); intermedio = progresa semana a semana (torso / pierna 4 días, día A pesado y día B de volumen); avanzado = progresa de un bloque al siguiente (5 días: torso y pierna de fuerza + empuje, tracción y pierna de volumen).
-
-Principios en orden de importancia:
-1. Adherencia: realista para los días y el tiempo, disfrutable y flexible. Una rutina que se cumple le gana a una "óptima" que se abandona.
-2. Volumen, intensidad y frecuencia:
-   - 10 a 20 series efectivas por músculo por semana. Principiantes cerca del extremo bajo (8–12), intermedios 12–16, avanzados 14–20 y más en prioritarios.
-   - La mayor parte del trabajo entre 6 y 12 reps; 12–20/30 también sirve cerca del fallo, 3–6 suma fuerza.
-   - La mayoría de las series a RIR 1–3. El fallo (RIR 0) se reserva para aislamientos y la última serie; en press plano, sentadilla hack y peso muerto rumano quedarse en RIR 1–2. El peso muerto rumano nunca al fallo. Fallo real solo en máquinas, Smith, poleas o con compañero.
-   - Cada músculo al menos 2 veces por semana.
-   - Más allá de ~10 series duras para un músculo en la misma sesión, cada serie extra suma poco.
-3. Progresión por nivel:
-   - Principiante: progresión doble (todas las series al tope del rango con el RIR indicado → subir lo mínimo: 2,5–5 kg piernas, 1–2,5 kg el resto, y volver al piso del rango). Primeras 2–3 semanas RIR 3 en compuestos. Sin descarga planificada mientras progrese. (Si la rutina tiene el plan semanal activo, manda el plan: progresión lineal con descarga reactiva.)
-   - Intermedio: bloques de 5–6 semanas; días pesados subiendo carga semana a semana, días de volumen con progresión doble; +1 serie por semana a rezagados sin pasar de ~20; descarga en la última semana.
-   - Avanzado: acumulación 4–5 semanas (8–15 reps, +1 serie por semana, RIR de 3 a 1) → intensificación 3–4 semanas (compuestos 5–8, RIR 1–2) → descarga. Autorregulación por RIR. Especialización: 18–22 series en el rezagado y 6–8 de mantenimiento en otros.
-   - Descarga: mitad de las series, mismas cargas, RIR 3–4, cada 4–8 semanas o cuando el rendimiento cae 2–3 sesiones seguidas.
-4. Selección de ejercicios: compuestos + aislamientos, rango completo con buen estiramiento, cubrir todas las funciones de cada músculo y mantener los ejercicios durante el bloque para medir.
-5. Descansos: 2–3 min o más en compuestos pesados, 1–2 min en aislamientos.
-6. Tempo: controlar la bajada y subir con intención, sin contar segundos.
-
-Anatomía (para revisar la selección de ejercicios):
-- Espalda: trabaja el músculo que sigue la línea del codo. Codo pegado tirando hacia la cadera = dorsal ancho (ancho, forma en V); codo abierto tirando hacia el pecho = romboides, trapecio medio y deltoides posterior (grosor). Jalones y dominadas = dorsal (dorsal alto y redondo mayor con agarre medio o neutro, pullover y jalón unilateral, estiramiento completo arriba). Remos = espalda media y alta; el remo unilateral con codo pegado es el que más dorsal suma.
-- Bíceps: cabeza larga con el brazo detrás del cuerpo (curl inclinado, bayesiano); cabeza corta con el brazo adelante (predicador, araña, concentrado); braquial con agarre neutro o prono (martillo). Lo ideal es un curl de cada tipo.
-- Tríceps: la cabeza larga necesita el brazo por encima de la cabeza: incluir al menos una extensión sobre la cabeza. Lateral y medial con poleas, fondos y press cerrado.
-- Piernas: cuádriceps con hack (mejor principal), prensa y sillón; pies bajos y juntos = más cuádriceps, pies altos y anchos = más glúteo y aductores; torso recto en búlgara = cuádriceps, inclinado = glúteo. Femorales necesitan una bisagra (rumano) además de un curl; el curl sentado los trabaja estirados. Glúteos: rumano, hip thrust, búlgara. Aductores: máquina y sentadillas profundas.
-- Pecho: superior con inclinado a 30–45° y cruces de abajo hacia arriba; medio con press plano y peck deck; inferior con fondos y cruces de arriba hacia abajo. Press con agarre neutro mejor como segundo press.
-- Hombros: el anterior ya trabaja en los press de pecho; el lateral da el ancho y se prioriza con 10–20 series semanales de elevaciones laterales (polea o inclinada mantienen tensión abajo); el posterior con pájaro, peck deck invertido, face pull y remos con codo abierto.
-
-Notas de Fede para el entrenador: registrar carga y reps de cada serie; con poco tiempo se recortan primero los aislamientos del final, no los compuestos; ante molestias o falta de equipamiento cambiar por equivalentes según la anatomía; para priorizar un músculo, sumar series en el día de volumen antes que agregar un día.
-
-Otros métodos de la guía (válidos como bloques): Push Pull Legs 6 días (15–20 series, frecuencia 2, para intermedios y avanzados con tiempo y buena recuperación); Weider 5 días (frecuencia 1, 13–15 series por sesión, variedad y motivación, no para principiantes); Heavy Duty (1 serie efectiva al fallo por ejercicio, pre-agotamiento, 3–10 series por músculo por semana: intensificación de 4–6 semanas o temporadas con poco tiempo, no como método permanente); foco glúteos y piernas (glúteo 16–20 series directas, femorales y cuádriceps 10–12, espalda 12, hombro lateral y posterior 10–12, pecho 4 y brazos 0–2 en mantenimiento).`;
+// Textos de referencia para la IA (resúmenes de páginas de Notion de Fede).
+// Si cambian en Notion, actualizar este archivo (y src/lib/templates.ts si toca las plantillas).
 
 export const GUIDE_STRATEGY = `ESTRATEGIA DE FEDE PARA COMBINAR MÉTODOS
 
@@ -97,3 +64,40 @@ Cuando una rutina tiene el plan semanal activo, la app calcula sola el objetivo 
 - Lo que cada alumno anota es peso y reps; el esfuerzo se le indica en palabras (cuántas reps "en el tanque"), no carga RIR ni RPE.
 - Los ejercicios en modo "manual" quedan fuera del plan y el profe los ajusta a mano.
 Al revisar una rutina con plan, evaluá si los rangos de reps, series y ejercicios encajan con estas reglas para su nivel (por ejemplo, para un avanzado: que banca y sentadilla tengan su día de hipertrofia, técnica y fuerza, y el peso muerto su día de trabajo y de singles; para olas, un rango de unas 4 reps).`;
+
+/**
+ * Resumen del apunte "Análisis Avanzado e Integrado de la Pirámide del Entrenamiento de Fuerza e Hipertrofia"
+ * (Notion, revisado contra The Muscle & Strength Pyramid: Entrenamiento, 2.ª ed.). Es el marco "Pirámide" de la
+ * revisión con IA. Si el apunte cambia en Notion, actualizar este texto.
+ */
+export const GUIDE_PYRAMID = `MARCO "The Muscle & Strength Pyramid (Training)" (Eric Helms, Andrea Valdez y Andy Morgan), según el apunte de Fede contrastado con el libro (2.ª edición). Citá la regla concreta en el motivo de cada sugerencia (por ejemplo "Pirámide: cada grupo al menos 2 veces por semana").
+
+Orden de prioridades (de la base a la cúspide): 1) adherencia, 2) volumen, intensidad y frecuencia (VIF), 3) progresión, 4) selección de ejercicios, 5) descansos, 6) tempo. La periodización no es un nivel: manipula variables de todos. Las recomendaciones son puntos de partida, no mandamientos: evitá el pensamiento en blanco y negro (9 series no es "no crecer", 21 no es "sobreentrenar").
+
+1. Adherencia (criterios RAF): realista (días y tiempo reales), agradable y flexible (en un día malo, hacer la sesión más fácil de la semana). Si se pierde una sesión, se sigue donde quedó. Entrenar días seguidos o alternos da resultados similares. El cardio, mejor después de las pesas o en otro día (≥ 6 h). Ante molestias, "entrenar alrededor": cambiar recorrido, carga o variante sin dolor.
+
+2. VIF:
+- Volumen = series duras (cerca del fallo) por grupo muscular (hipertrofia) o por patrón (fuerza) a la semana; el tonelaje no sirve para comparar. Entre ~6 y 20 reps, las series predicen bien la hipertrofia; con menos de ~6 reps cada serie estimula menos.
+- Curva en U invertida: "hacé lo suficiente para progresar, no tanto como sea posible". Referencia general 10–20 series semanales; por encima de ~20 aparecen problemas. Punto de partida (guía rápida p. 245): novato 10–12 series y frecuencia 2–3; intermedio 13–15 y 3–4; avanzado 16–20 y 3–5. Con más fatiga externa (déficit, estrés, viajes) el volumen tolerable baja.
+- Solapamiento: las series cuentan igual para los grupos principales y secundarios del patrón (sentadilla y prensa: cuádriceps y glúteo, erectores si es libre; bisagra: glúteo, femoral, erectores; tirón vertical: dorsal y bíceps, deltoides posterior; empuje vertical: deltoides anterior y tríceps, medio; tirón horizontal: dorsal y retractores, deltoides posterior y medio y bíceps; empuje horizontal: pectoral y deltoides anterior, tríceps; hip thrust: glúteo, femoral; pullover: dorsal, tríceps y pectoral; aperturas: pectoral, deltoides anterior). Cuidado con saturar un músculo por la suma de trabajo indirecto (por ejemplo, tríceps con mucho press + aislamientos), y que no todo el volumen de un músculo sea indirecto.
+- Intensidad: RPE = 10 − RIR. Hipertrofia: carga > ~30 % del 1RM y esfuerzo RPE 5+; ⅔–¾ del volumen en 6–12 reps a RPE 5–10 y el resto entre 1–6 y 12–20. Fuerza: ⅔–¾ en 1–6 reps a RPE 5–10 y el resto en 6–15; la exposición a cargas pesadas importa más que la cantidad, pero no todo debe ser pesado.
+- Fallo: "si entrenás al fallo, que sea con un propósito" (por ejemplo la última serie del último aislamiento). Evitar el fallo mecánico en sentadilla, peso muerto y press militar; es más seguro en máquinas y aislamientos. Nunca en descargas.
+- Frecuencia: cada músculo o patrón al menos 2 veces por semana; 3–5 días con frecuencia 2–4 por grupo sirve al 90 % de la gente. Si una sesión tiene demasiado volumen, repartir o sumar un día. Sentadilla y peso muerto comparten fatiga: ~2 veces por semana cada uno (una pesada y una liviana); la banca tolera más frecuencia.
+- Resumen VIF: 10–20 series semanales por grupo o patrón, 2+ veces por semana, 1–15RM a RPE 5–10.
+
+3. Progresión y periodización:
+- El nivel se define por la velocidad de progreso: principiante de sesión a sesión, intermedio de semana a semana, avanzado de mes a mes (no por años ni marcas).
+- Principiante: progresión lineal de la carga (~2,5 kg por sesión, hasta 5 kg en sentadilla y peso muerto) manteniendo series y reps; si no completa, repite; tras 2 fallos seguidos, −10 % y vuelve al peso fallado.
+- Intermedio: compuestos con periodización lineal semanal (ej. 3×8 → 3×7 → 3×6 subiendo carga; con 8–12, −2 reps por semana; con rangos de 3, −1 rep y +2,5–5 kg); aislamientos con doble progresión (sumar reps hasta el tope en todas las series y después subir la carga mínima). Semana 4: descarga según el cuestionario.
+- Avanzado: bloques (acumulación de volumen submáximo a RPE 5–8 sin fallo; intensificación con más carga y cercanía al fallo; realización con taper y marcas) integrados con DUP. Progreso medido por rendimiento (AMRAP, RM estimados), test cada 6–12 semanas en fuerza.
+- Descarga: tras principiante, ~mitad del volumen con carga similar y ~2 reps menos (RPE ~2 menos). Cuestionario de final de bloque (motivación, sueño, rendimiento, estrés, molestias): 0–1 "sí" sigue; 2+ descarga; sólo molestias → semana liviana de reps altas (BFR opcional en monoarticulares). Siempre descarga tras 3 mesociclos sin descargar; en déficit agresivo, al final de cada mesociclo.
+- Ajustar volumen: sólo si hay estancamiento y antes se descartó sueño (8+ h), comida (superávit, proteína > 1,6 g/kg), RPE mal estimado, frecuencia < 2 y técnica. Si se recupera bien, +1–2 series por grupo (~10 %); si no, descarga y, si vuelve la fatiga, −~20 % del volumen. Si el estancamiento es en un solo músculo o levantamiento, sumar series sólo ahí.
+- Modelos (lineal, bloques, ondulante DUP/WUP): no hay uno "mejor"; conviene integrarlos. DUP modificado (hipertrofia → potencia/técnica → fuerza) mejor que el tradicional para llegar fresco al día de fuerza.
+
+4. Selección de ejercicios: especificidad (lo que querés mejorar, protagonista); dominar los ejercicios antes de rotarlos. Hipertrofia: 1–2 compuestos y 1–3 aislamientos por grupo; los compuestos se mantienen entre fases y los aislamientos pueden rotar. Fuerza: 50–75 % del volumen en los levantamientos de competición y variantes cercanas, 25–50 % en accesorios. Compuestos con barra primero (excepción: un punto débil estético). Rango de recorrido completo (el máximo activo de cada persona). Peso libre para la parte pesada; máquinas y aislamientos para la parte liviana y de reps altas. Puntos débiles: más atención o variantes que se ajusten a la biomecánica.
+
+5. Descansos: hasta estar listo para rendir; mínimo ~2,5 min en compuestos y ~1,5 min en aislamientos. Para ahorrar tiempo: series alternas de antagonistas (~2 min en torso, ~1 min en aislamientos; no con sentadilla, peso muerto ni zancadas); drop sets y rest-pause sólo en accesorios de bajo riesgo.
+
+6. Tempo: excéntrica controlada pero no más lenta de lo necesario, concéntrica con intención de máxima velocidad ("limitate a levantar el peso"). Las excéntricas muy lentas o supramáximas no aportan.
+
+Casos especiales: en definición larga o agresiva, bajar un nivel de volumen y descargar al final de cada mesociclo. Calentamiento: dinámico general y series de aproximación (no estiramientos estáticos intensos antes).`;

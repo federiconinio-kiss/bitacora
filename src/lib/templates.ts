@@ -358,168 +358,175 @@ export const TEMPLATES: RoutineTemplate[] = [
     ],
   },
   // ------------------------------------------------------------ Planes por niveles (Pirámide)
+  // Los seis programas de ejemplo del libro (p. 261-321), según "Planes de Entrenamiento de Fuerza e Hipertrofia:
+  // Guía Completa por Niveles" (Notion, revisión dic. 2026).
   {
     id: 'fuerza-principiante', name: 'Fuerza principiante — 3 días', method: 'fuerza', levels: ['principiante'], daysPerWeek: 3,
-    forWho: 'Primeros 6–12 meses con objetivo de fuerza en sentadilla, banca y peso muerto. Aprendizaje motor y progresión lineal.',
-    role: 'Objetivo fuerza máxima, nivel básico.',
+    forWho: 'Primeros meses con objetivo de fuerza en sentadilla, banca y peso muerto. Día 1 de volumen, Día 2 técnica de banca + fuerza de peso muerto, Día 3 fuerza de sentadilla y banca. Empujes 12 series, tirones 11, tren inferior 12.',
+    role: 'Objetivo fuerza máxima, nivel principiante.',
     progression: [
-      'Progresión lineal: +2,5 kg por semana en banca y accesorios, +5 kg en sentadilla y peso muerto, mientras se completen todas las reps.',
-      'Los porcentajes son del 1RM (ver nota de cada ejercicio). Si falla 2 veces seguidas: bajar 10% y retomar.',
+      'Cada sesión progresa por su cuenta (el Día 1 se compara sólo con el Día 1 de la semana anterior).',
+      'Si completás todo: +5 kg en sentadilla y peso muerto, +2,5 kg en banca; en accesorios, el salto más chico disponible.',
+      'Si no completás, repetís la carga. Dos semanas seguidas sin completar: −10 % la semana siguiente y a la otra volvés a la carga donde te trabaste.',
+      'Si te volvés a trabar, seguí con la mitad del salto. Si aun así tenés que bajar otra vez, pasá al programa intermedio (decidí con los días pesados, no con la banca técnica del Día 2).',
+      'Accesorios a RPE 8 en la primera serie. No buscar el fallo.',
     ].join('\n'),
     days: [
-      { title: 'Día 1 — Acumulación', dow: 1, exercises: [
-        x(SENTADILLA, 3, '8', 180, '70% 1RM'), x(BANCA, 3, '8', 180, '70% 1RM'), x(JALON, 4, '10', 120, 'RPE 8', [DOMI]),
+      { title: 'Día 1 — Volumen', dow: 1, exercises: [
+        x(SENTADILLA, 3, '8', 180, '70% 1RM'), x(BANCA, 3, '8', 180, '70% 1RM'), x(JALON, 4, '10', 120, 'RPE 8 · tirón vertical', [DOMI]),
       ] },
-      { title: 'Día 2 — Técnica y potencia', dow: 3, exercises: [
-        x(BANCA, 3, '3', 180, '80% 1RM · técnica'), x(PM, 3, '3', 240, '85% 1RM'), x(MILITAR_B, 4, '10', 120, 'RPE 8'),
+      { title: 'Día 2 — Técnica de banca y peso muerto', dow: 3, exercises: [
+        x(BANCA, 3, '3', 180, '80% 1RM · técnica: siempre a 4–6 reps del fallo'), x(PM, 3, '3', 240, '85% 1RM'), x(MILITAR_B, 4, '10', 120, 'RPE 8 · empuje vertical'),
       ] },
-      { title: 'Día 3 — Fuerza principal', dow: 5, exercises: [
-        x(SENTADILLA, 3, '4', 240, '85% 1RM'), x(BANCA, 3, '4', 240, '85% 1RM'), x(REMO_B, 4, '10', 120, 'RPE 8', [REMO_P]),
-        x(BULGARA, 3, '8', 120, 'RPE 8 · por pierna', ['Estocadas caminando']),
+      { title: 'Día 3 — Fuerza', dow: 5, exercises: [
+        x(SENTADILLA, 3, '4', 240, '85% 1RM'), x(BANCA, 3, '4', 240, '85% 1RM'), x(REMO_B, 4, '10', 120, 'RPE 8 · tirón horizontal', [REMO_P]),
+        x(BULGARA, 3, '8', 120, 'RPE 8 · sentadilla unilateral, por pierna', ['Estocadas caminando']),
       ] },
     ],
   },
   {
     id: 'fuerza-intermedio', name: 'Fuerza intermedio — 4 días', method: 'fuerza', levels: ['intermedio'], daysPerWeek: 4,
-    forWho: 'Levantadores que ya no progresan sesión a sesión. Periodización ondulante (hipertrofia, potencia, fuerza) y olas de 3 semanas.',
+    forWho: 'Ya no progresa semana a semana con el lineal. Día 1 hipertrofia, Día 2 técnica pesada de los tres básicos, Día 3 fuerza de sentadilla y banca, Día 4 fuerza de peso muerto + variante de banca (idealmente un día de descanso entre el 3 y el 4). Empujes 15 series, tirones 15, tren inferior 18.',
     role: 'Objetivo fuerza máxima, nivel intermedio.',
     progression: [
-      'Olas de 3 semanas: las reps bajan mientras la carga sube (8 → 7 → 6 o 5 → 4 → 3). Semana 4: evaluar descarga.',
-      'Descarga: mitad de las series, carga igual o −5%, RPE 2–3 puntos menos.',
+      'Ciclos de 3 semanas de periodización lineal: la semana 1 va en el tope del rango con la carga más baja y la 3 en el piso con la más alta (ej. 9 → 8 → 7 reps).',
+      'Saltos semanales: +5 kg en sentadilla, peso muerto y variantes; +2,5 kg en el resto. Carga por RPE de la primera serie (el % es referencia).',
+      'Semana 4: cuestionario de final de bloque. Si toca descarga: las reps más bajas con la carga más liviana del ciclo y 2/3 de las series. Después, ciclo nuevo con +5 / +2,5 kg. Descarga sí o sí tras 3 ciclos seguidos sin descargar.',
+      'Si te estancás: terminá el ciclo bajando lo necesario, descargá en la semana 4 y empezá el ciclo siguiente un 5–10 % más liviano con saltos más chicos. Si se repite incluso con +2,5 kg, pasá al avanzado.',
     ].join('\n'),
     days: [
       { title: 'Día 1 — Hipertrofia', dow: 1, exercises: [
-        x('Sentadilla frontal', 3, '7-9', 180, 'RPE 7 · o barra alta', [SENTADILLA]), x(BANCA, 3, '7-9', 180, '67,5–72,5% 1RM · RPE 7'), x(JALON, 3, '7-9', 120, 'RPE 8', [DOMI]),
+        x('Sentadilla frontal', 3, '7-9', 180, 'RPE 7 · variante de torso erguido (o barra alta)', [SENTADILLA]), x(BANCA, 3, '7-9', 180, '67,5–72,5% 1RM · RPE 7'), x(JALON, 3, '7-9', 120, 'RPE 8 · tirón vertical', [DOMI]),
       ] },
-      { title: 'Día 2 — Potencia y técnica', dow: 2, exercises: [
+      { title: 'Día 2 — Técnica pesada', dow: 2, exercises: [
         x(SENTADILLA, 3, '1-3', 180, '80–85% 1RM · RPE 5'), x(BANCA, 3, '1-3', 180, '80–85% 1RM · RPE 5'), x(PM, 3, '1-3', 180, '80–85% 1RM · RPE 5'),
-        x(MILITAR_B, 3, '4-6', 150, 'RPE 8'),
+        x(MILITAR_B, 3, '4-6', 150, 'RPE 8 · empuje vertical'),
       ] },
       { title: 'Día 3 — Fuerza (sentadilla y banca)', dow: 4, exercises: [
-        x(SENTADILLA, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'), x(BANCA, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'), x(REMO_B, 3, '4-6', 150, 'RPE 8'),
+        x(SENTADILLA, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'), x(BANCA, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'), x(REMO_B, 3, '4-6', 150, 'RPE 8 · tirón horizontal'),
         x(FEM_A, 3, '12', 90, 'RPE 8'),
       ] },
-      { title: 'Día 4 — Fuerza (peso muerto)', dow: 5, exercises: [
-        x(CERRADO, 3, '6-8', 150, 'RPE 8 · o press inclinado', ['Press inclinado con barra']), x(PM, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'),
-        x('Remo con mancuerna a una mano', 3, '8-12', 90, 'RPE 8'),
+      { title: 'Día 4 — Fuerza (peso muerto)', dow: 6, exercises: [
+        x(CERRADO, 3, '6-8', 150, 'RPE 8 · variante de banca (agarre más cerrado o para el punto débil)', ['Press inclinado con barra']), x(PM, 3, '3-5', 240, '82,5–87,5% 1RM · RPE 8'),
+        x('Remo con mancuerna a una mano', 3, '8-12', 90, 'RPE 8 · otro tirón horizontal con peso libre'),
       ] },
     ],
   },
   {
-    id: 'fuerza-avanzado', name: 'Fuerza avanzado — 6 días (bloque de acumulación)', method: 'fuerza', levels: ['avanzado'], daysPerWeek: 6,
-    forWho: 'Atletas con más de 2–3 años estructurados. Periodización en bloques con ondulación diaria; esta es la semana 1 del bloque de acumulación.',
+    id: 'fuerza-avanzado', name: 'Fuerza avanzado — 6 días (DUP en bloques de 3 semanas)', method: 'fuerza', levels: ['avanzado'], daysPerWeek: 6,
+    forWho: 'Progresa de mes a mes. DUP de 6 días en bloques de 3 semanas (acumulación e intensificación); esta es la semana 1 de la acumulación. Empujes 21, tirones 15, tren inferior 18 series.',
     role: 'Objetivo fuerza máxima, nivel avanzado.',
     progression: [
-      'Acumulación 6 semanas: 18–22 series semanales, RPE 6–8.',
-      'Intensificación 4 semanas: 12–15 series, RPE 8,5–10, cargas pesadas.',
-      'Realización: 1 semana para afinar (mitad del volumen, 1–3 reps con cargas de series de 4–6) y prueba de 1RM en sentadilla, banca y peso muerto.',
+      'Bloques de 3 semanas: cada semana −1 rep por serie en todos los ejercicios y la carga sube (~+2,5 puntos de %). El % es guía de la primera serie; el rango de RPE manda.',
+      'La intensificación empieza donde quedó la semana 2 de la acumulación, con menos accesorios y más frecuencia de los básicos.',
+      'Al cerrar cada bloque, cuestionario: descarga si hace falta (repetir la semana 3 con 2/3 de las series, RPE −1 y % −5 %), y siempre tras 3 bloques seguidos sin descargar.',
+      'Encadenar: inicio de temporada, varias acumulaciones + AMRAP al 85 %; más adelante, 1–2 acumulaciones + 1–2 intensificaciones y prueba de 1RM (o descarga con opener a 87,5–92,5 % y taper si compite).',
     ].join('\n'),
     days: [
-      { title: 'Día 1', dow: 1, exercises: [x('Sentadilla frontal', 3, '8', 180, '70% 1RM · RPE 6–8 · variante de sentadilla'), x(BANCA, 3, '8', 180, '70% 1RM · RPE 6–8'), x(JALON, 3, '10', 120, 'RPE 6–8')] },
-      { title: 'Día 2', dow: 2, exercises: [x(RUMANO, 3, '8', 180, 'RPE 6–8 · bisagra de cadera'), x(MILITAR_B, 3, '8', 150, 'RPE 6–8'), x('Pushdown de tríceps', 3, '10', 90, 'RPE 6–8')] },
-      { title: 'Día 3', dow: 3, exercises: [x(SENTADILLA, 3, '4', 180, '77,5% 1RM · RPE 5–7 · técnica'), x(BANCA, 3, '4', 180, '77,5% 1RM · RPE 5–7 · técnica'), x(REMO_B, 3, '8', 120, 'RPE 6–8')] },
-      { title: 'Día 4', dow: 4, exercises: [x(PM, 3, '4', 240, '77,5% 1RM · RPE 6–8'), x(CERRADO, 3, '8', 150, 'RPE 6–8 · variante de banca'), x(CRUNCH, 3, '10', 60, 'RPE 6–8 · con lastre')] },
+      { title: 'Día 1', dow: 1, exercises: [x('Sentadilla frontal', 3, '8', 180, 'RPE 6–8 · variante de sentadilla'), x(BANCA, 3, '8', 180, '70% 1RM · RPE 6–8'), x(JALON, 3, '10', 120, 'RPE 6–8 · tirón vertical', [DOMI])] },
+      { title: 'Día 2', dow: 2, exercises: [x(RUMANO, 3, '8', 180, 'RPE 6–8 · bisagra de cadera'), x(MILITAR_B, 3, '8', 150, 'RPE 6–8 · empuje vertical'), x('Pushdown de tríceps', 3, '10', 90, 'RPE 6–8')] },
+      { title: 'Día 3', dow: 3, exercises: [x(SENTADILLA, 3, '4', 180, '77,5% 1RM · RPE 5–7'), x(BANCA, 3, '4', 180, '77,5% 1RM · RPE 5–7'), x(REMO_B, 3, '8', 120, 'RPE 6–8 · tirón horizontal')] },
+      { title: 'Día 4', dow: 4, exercises: [x(PM, 3, '4', 240, '77,5% 1RM · RPE 5–7'), x(CERRADO, 3, '8', 150, 'RPE 6–8 · variante de banca'), x(CRUNCH, 3, '10', 60, 'RPE 6–8 · abdominales')] },
       { title: 'Día 5', dow: 5, exercises: [x(SENTADILLA, 3, '5', 240, '82,5% 1RM · RPE 7–9'), x(BANCA, 3, '5', 240, '82,5% 1RM · RPE 7–9'), x(FACE, 3, '12', 60, 'RPE 6–8')] },
-      { title: 'Día 6', dow: 6, exercises: [x(PM, 3, '5', 240, '82,5% 1RM · RPE 7–9'), x(MILITAR_B, 3, '5', 180, '82,5% 1RM · RPE 7–9'), x('Paseo del granjero', 3, '1', 90, 'Agarre: sostén de 15 segundos')] },
+      { title: 'Día 6', dow: 6, exercises: [x(PM, 3, '5', 240, '82,5% 1RM · RPE 7–9'), x(MILITAR_B, 3, '5', 180, 'RPE 6–8 · empuje vertical'), x('Paseo del granjero', 3, '1', 90, 'Agarre: 3 series')] },
     ],
   },
   {
     id: 'hipertrofia-principiante', name: 'Hipertrofia principiante — torso / pierna 4 días', method: 'hipertrofia', levels: ['principiante'], daysPerWeek: 4,
-    forWho: 'Base de masa muscular con la fatiga bien repartida. Torso / pierna, 10–12 series directas por grupo.',
-    role: 'Alternativa al principiante de 3 días para quien puede ir 4.',
-    progression: 'Progresión lineal de las cargas semana a semana. Si falla 2 veces seguidas: bajar 10% y retomar.',
+    forWho: 'Torso / pierna, cada grupo 2 veces por semana. Días 1–2 más pesados, Días 3–4 de más volumen. Pecho, espalda y hombro 10 series; bíceps y tríceps 12; cuádriceps 11; glúteo 14; femoral 9; gemelos 8.',
+    role: 'Hipertrofia, nivel principiante (programa del libro).',
+    progression: [
+      'Cada sesión progresa por su cuenta (el press de banca del Día 2 y el del Día 4 se comparan sólo consigo mismos).',
+      'Si completás todo: +5 kg en sentadilla, peso muerto, bisagras y prensa; +2,5 kg (o el mínimo disponible) en el resto.',
+      'Si no completás, repetís la carga. Dos semanas seguidas sin completar: −10 % y a la semana siguiente volvés a la carga donde te trabaste. Si te volvés a trabar, la mitad del salto; si se repite, pasá a intermedio.',
+      'Ejercicios sin %: RPE 8 en la primera serie. Series alternas de antagonistas opcionales en los Días 2–4. No hay semana de descarga: la "descarga" es el −10 %.',
+    ].join('\n'),
     days: [
-      { title: 'Pierna A — pesado', dow: 1, exercises: [
-        x(SENTADILLA, 3, '5', 180, '82,5% 1RM · variante de sentadilla', [HACK]), x(RUMANO, 3, '5', 180, '82,5% 1RM'),
-        x('Estocadas caminando', 3, '8', 120, 'RPE 8 · por pierna'), x(GEM_P, 4, '8', 90, 'RPE 8'),
+      { title: 'Día 1 — Pierna (pesado)', dow: 1, exercises: [
+        x(SENTADILLA, 3, '5', 180, '82,5% 1RM · variante de sentadilla', [HACK]), x(PM, 3, '5', 210, '82,5% 1RM · variante de peso muerto', [RUMANO]),
+        x(BULGARA, 3, '8', 120, 'RPE 8 · sentadilla unilateral, por pierna', ['Estocadas caminando']), x(GEM_P, 4, '8', 90, 'RPE 8'),
       ] },
-      { title: 'Torso A — pesado', dow: 2, exercises: [
-        x(BANCA, 3, '5', 180, '82,5% 1RM'), x(REMO_B, 3, '5', 150, 'RPE 8'), x(MILITAR_B, 2, '8', 150, '72,5% 1RM'),
-        x(JALON, 2, '8', 120, 'RPE 8', [DOMI]), x('Aperturas con mancuernas', 2, '15', 60, 'RPE 8', ['Cruce de poleas']),
+      { title: 'Día 2 — Torso (pesado)', dow: 2, exercises: [
+        x(BANCA, 3, '5', 180, '82,5% 1RM · empuje horizontal'), x(REMO_B, 3, '5', 150, 'RPE 8 · tirón horizontal'), x(MILITAR_B, 2, '8', 150, '72,5% 1RM · empuje vertical'),
+        x(JALON, 2, '8', 120, 'RPE 8 · tirón vertical', [DOMI]), x('Aperturas con mancuernas', 2, '15', 60, 'RPE 8', ['Cruce de poleas']),
       ] },
-      { title: 'Pierna B — volumen', dow: 4, exercises: [
-        x(RUMANO, 3, '8', 150, 'RPE 8', [HIP]), x(PRENSA, 3, '8', 120, 'RPE 8'), x(CUAD, 3, '12', 90, 'RPE 8'),
+      { title: 'Día 3 — Pierna (volumen)', dow: 4, exercises: [
+        x(HIP, 3, '8', 150, 'RPE 8 · bisagra de cadera', [RUMANO]), x(PRENSA, 3, '8', 120, 'RPE 8'), x(CUAD, 3, '12', 90, 'RPE 8'),
         x(FEM_A, 3, '12', 90, 'RPE 8'), x(GEM_S, 4, '15', 60, 'RPE 8'),
       ] },
-      { title: 'Torso B — volumen', dow: 5, exercises: [
-        x('Press de banca con mancuernas', 3, '10', 120, '67,5% 1RM'), x(REMO_P, 3, '10', 120, 'RPE 8'), x(INCL_M, 2, '12', 90, 'RPE 8'),
-        x(JALON, 2, '12', 90, 'RPE 8'), x('Pushdown de tríceps', 2, '12', 60, 'RPE 8'), x(CURL, 2, '12', 60, 'RPE 8', ['Curl con mancuernas alternado']),
+      { title: 'Día 4 — Torso (volumen)', dow: 5, exercises: [
+        x(BANCA, 3, '10', 150, '67,5% 1RM · empuje horizontal'), x(REMO_P, 3, '10', 120, 'RPE 8 · tirón horizontal'), x(INCL_M, 2, '12', 90, 'RPE 8 · empuje inclinado'),
+        x(JALON, 2, '12', 90, 'RPE 8 · tirón vertical'), x('Pushdown de tríceps', 2, '12', 60, 'RPE 8'), x(CURL, 2, '12', 60, 'RPE 8', ['Curl con mancuernas alternado']),
       ] },
     ],
   },
   {
     id: 'hipertrofia-intermedio', name: 'Hipertrofia intermedio — 5 días', method: 'hipertrofia', levels: ['intermedio'], daysPerWeek: 5,
-    forWho: 'Fuerza de pierna y torso al principio de la semana y después pierna, empuje y tirón de hipertrofia. 13–16 series semanales.',
-    role: 'Alternativa al intermedio de 4 días para quien puede ir 5.',
+    forWho: 'Pierna y torso de fuerza al principio de la semana, después pierna, empuje y tirón de hipertrofia; cada grupo 2 veces. Pecho 13, espalda 15, deltoides 15–19, bíceps 18, tríceps 19, cuádriceps 13, glúteo 20, femoral 16, gemelos 10 (contando trabajo indirecto).',
+    role: 'Hipertrofia, nivel intermedio (programa del libro).',
     progression: [
-      'Compuestos: periodización ondulante en ciclos de 3 semanas (12 → 10 → 8 reps).',
-      'Aislamientos: progresión doble (por ejemplo 3 × 12–15).',
-      'Al final de cada mesociclo (3–4 semanas), checklist de recuperación: con 2 o más respuestas "sí", descarga.',
+      'Todo salvo los aislamientos: ciclos de 3 semanas con progresión ondulante (−1 rep por semana en rangos de 3 reps como 3–5 o 6–8; −2 en 8–12: 12 → 10 → 8), +5 kg en sentadilla, peso muerto, bisagras y prensa y +2,5 kg en el resto.',
+      'Aislamientos (curl femoral, gemelos, extensión de cuádriceps, tríceps, bíceps, aperturas, face pull): doble progresión.',
+      'Semana 4: cuestionario. Descarga si hace falta: 2/3 de las series, reps más bajas y la carga más liviana del ciclo. El ciclo siguiente arranca +5 / +2,5 kg sobre la semana 1 anterior. RPE 8 en la primera serie de todo.',
     ].join('\n'),
     days: [
-      { title: 'Pierna fuerza', dow: 1, exercises: [
+      { title: 'Día 1 — Pierna (fuerza)', dow: 1, exercises: [
         x(SENTADILLA, 4, '3-5', 210, '82,5–87,5% 1RM · RPE 8'), x(PM, 4, '3-5', 210, '82,5–87,5% 1RM · RPE 8'),
         x(BULGARA, 3, '6-8', 120, 'RPE 8 · por pierna'), x(FEM_S, 3, '6-8', 90, 'RPE 8'), x(GEM_P, 5, '6-8', 90, 'RPE 8'),
       ] },
-      { title: 'Torso fuerza', dow: 2, exercises: [
+      { title: 'Día 2 — Torso (fuerza)', dow: 2, exercises: [
         x(BANCA, 4, '3-5', 210, '82,5–87,5% 1RM · RPE 8'), x(REMO_B, 4, '4-6', 150, 'RPE 8'), x(MILITAR_B, 3, '5-7', 150, '77,5–82,5% 1RM · RPE 8'),
-        x(DOMI, 3, '6-8', 150, 'RPE 8 · con lastre'), x('Pushdown de tríceps', 3, '8-12', 90, 'RPE 8'), x(CURL, 3, '8-12', 90, 'RPE 8'),
+        x(DOMI, 3, '6-8', 150, 'RPE 8 · con lastre', [JALON]), x('Pushdown de tríceps', 3, '8-12', 90, 'RPE 8'), x(CURL, 3, '8-12', 90, 'RPE 8'),
       ] },
-      { title: 'Pierna hipertrofia', dow: 4, exercises: [
-        x(HIP, 3, '6-8', 150, 'RPE 8', [RUMANO]), x(PRENSA, 3, '6-8', 120, 'RPE 8'), x(CUAD, 3, '8-12', 90, 'RPE 8–9'),
-        x(FEM_A, 3, '8-12', 90, 'RPE 8–9'), x(GEM_S, 5, '12-15', 60, 'RPE 8–9'),
+      { title: 'Día 3 — Pierna', dow: 4, exercises: [
+        x(HIP, 3, '6-8', 150, 'RPE 8 · bisagra de cadera', [RUMANO]), x(PRENSA, 3, '6-8', 120, 'RPE 8'), x(CUAD, 3, '8-12', 90, 'RPE 8'),
+        x(FEM_A, 3, '8-12', 90, 'RPE 8'), x(GEM_S, 5, '12-15', 60, 'RPE 8'),
       ] },
-      { title: 'Empuje hipertrofia', dow: 5, exercises: [
-        x(MILITAR_M, 3, '6-8', 150, '75–80% 1RM · RPE 8'), x(INCL_M, 3, '6-8', 150, '75–80% 1RM · RPE 8'), x(FONDOS_P, 3, '8-12', 120, 'RPE 8'),
-        x('Cruce de poleas', 3, '12-15', 60, 'RPE 9', [PEC]), x(LAT, 3, '12-15', 60, 'RPE 9'),
+      { title: 'Día 4 — Empuje', dow: 5, exercises: [
+        x(MILITAR_B, 3, '6-8', 150, '75–80% 1RM · RPE 8'), x(BANCA, 3, '6-8', 150, '75–80% 1RM · RPE 8'), x(FONDOS_P, 3, '8-12', 120, 'RPE 8 · con lastre cuando haga falta'),
+        x('Aperturas con mancuernas', 3, '12-15', 60, 'RPE 8', ['Cruce de poleas', PEC]),
       ] },
-      { title: 'Tirón hipertrofia', dow: 6, exercises: [
-        x(REMO_P, 3, '6-8', 150, 'RPE 8', [REMO_T]), x(JALON_N, 3, '6-8', 120, 'RPE 8'), x('Hiperextensiones', 3, '8-12', 90, 'RPE 8 · banco a 45°'),
-        x(FACE, 2, '12-15', 60, 'RPE 9'), x(CURL_I, 3, '8-12', 60, 'RPE 9'),
+      { title: 'Día 5 — Tirón', dow: 6, exercises: [
+        x('Remo con mancuerna a una mano', 3, '6-8', 150, 'RPE 8', [REMO_T]), x(JALON, 3, '6-8', 120, 'RPE 8', [JALON_N]), x('Hiperextensiones', 3, '8-12', 90, 'RPE 8 · extensión de cadera, con lastre'),
+        x(FACE, 2, '12-15', 60, 'RPE 8'),
       ] },
     ],
   },
   {
-    id: 'hipertrofia-avanzado', name: 'Hipertrofia avanzado — torso / pierna × 3 (6 días)', method: 'hipertrofia', levels: ['avanzado'], daysPerWeek: 6,
-    forWho: 'Avanzados con 6 días y buena recuperación. Torso / pierna tres veces por semana con ondulación diaria: días pesados (6–8), moderados (8–12) y livianos (12–20). Volúmenes del bloque de acumulación: pecho ~17, espalda ~17, cuádriceps 16, femorales ~17, glúteos ~24 contando compuestos.',
-    role: 'Volumen máximo en el nivel avanzado (alternativa a Push Pull Legs).',
+    id: 'hipertrofia-avanzado', name: 'Hipertrofia avanzado — pierna / torso × 3 (6 días)', method: 'hipertrofia', levels: ['avanzado'], daysPerWeek: 6,
+    forWho: 'Progresa de mes a mes. Días 1–2 de hipertrofia (más volumen y RPE más alto), Días 3–4 más livianos para recuperar y Días 5–6 de fuerza. 95 series por semana: pecho 17, espalda 17, deltoides 17–23, bíceps 20, tríceps 22, cuádriceps 16, glúteo 24, femoral 17, gemelos 12. Esta es la semana 1 de la acumulación.',
+    role: 'Hipertrofia, nivel avanzado (programa del libro).',
     progression: [
-      'Acumulación 3–6 semanas: RPE 6–8 (RIR 2–4) en compuestos y RPE 8–9 en aislamientos. Sumar 1 serie por semana a los grupos prioritarios, hasta 18–24 series.',
-      'Intensificación 3–4 semanas: bajar ~20–30% las series, compuestos en 3–10 reps, RPE 7,5–9,5, subir la carga.',
-      'Semana de marcas: AMRAP al 85–90% del 1RM en los básicos (en esta plantilla, la banca; también sentadilla, peso muerto y press militar si los agregás). El resto va liviano.',
-      'Fin de cada mesociclo: checklist de recuperación (motivación, sueño, rendimiento, estrés, dolores). Con 2 o más "sí", descarga: mitad de las series, misma carga o −5%, RPE 2–3 puntos menos. Descarga obligatoria tras 3 mesociclos seguidos.',
-      'Ondulación: día A pesado, B moderado, C liviano. Si no recupera, pasar el día C de pierna al domingo o quitar 1 serie por ejercicio.',
+      'Bloques de 3 semanas (acumulación e intensificación) con los mismos ejercicios y series: cada semana −1 rep por serie en todos los ejercicios y +2,5 puntos de % (el % es guía de la primera serie; el rango de RPE manda).',
+      'La intensificación empieza donde quedó la semana 2 de la acumulación (ej. 3×9 → 3×8 → 3×7).',
+      'Encadenar: 1–3 acumulaciones + 1–2 intensificaciones, con cuestionario al cerrar cada bloque. Descarga si hace falta (o tras 3 bloques seguidos): repetir la semana 3 con 2/3 de las series, RPE −1 y % −5 %.',
+      'Toma de marcas cada 8–16 semanas, después de la intensificación: AMRAP al 85–90 % en variante de peso muerto, empuje horizontal, variante de sentadilla y empuje vertical, en días distintos; accesorios a RPE 6–8.',
     ].join('\n'),
-    pros: ['Frecuencia 3 por músculo con sesiones de calidad.', 'Permite los volúmenes más altos sin sesiones eternas.', 'La ondulación diaria reparte la fatiga.'],
-    cons: ['Exige 6 días y muy buena recuperación (sueño y comida).', 'Si se faltan días se desordena la ondulación.', 'Solo para avanzados: a un intermedio le sobra volumen.'],
+    pros: ['Frecuencia 3 por patrón con sesiones de calidad.', 'Días livianos que ayudan a recuperar antes de los de fuerza.', 'Sin trabajo de potencia: todo suma a la hipertrofia.'],
+    cons: ['Exige 6 días y muy buena recuperación (sueño y comida).', 'Si se faltan días se desordena la ondulación.', 'Sólo para avanzados: a un intermedio le sobra volumen.'],
     days: [
-      { title: 'Torso A — pesado', dow: 1, exercises: [
-        x(BANCA, 4, '6-8', 180, 'RPE 7–8'), x(REMO_T, 4, '6-8', 150, 'RPE 7–8'), x(MILITAR_M, 3, '6-8', 150, 'RPE 7–8'),
-        x(DOMI, 3, '6-8', 150, 'RPE 7–8 · con lastre si hace falta'), x(LAT, 4, '10-15', 60, 'RPE 8–9'),
-        x(CURL, 2, '8-10', 90, 'RPE 8'), x(FRANCES, 2, '8-10', 90, 'RPE 8'),
+      { title: 'Día 1 — Pierna (hipertrofia)', dow: 1, exercises: [
+        x(SENTADILLA, 3, '10', 180, '65% 1RM · RPE 6–8 · variante de sentadilla', [HACK]), x(PM, 3, '10', 180, '65% 1RM · RPE 6–8 · variante de peso muerto', [RUMANO]),
+        x(BULGARA, 3, '10', 120, 'RPE 6–8 · por pierna'), x(FEM_A, 3, '10', 90, 'RPE 7–9'), x(GEM_P, 4, '10', 90, 'RPE 7–9'),
       ] },
-      { title: 'Pierna A — pesado', dow: 2, exercises: [
-        x(HACK, 4, '6-8', 180, 'RPE 7–8'), x(RUMANO, 3, '6-8', 180, 'RPE 7 · nunca al fallo'), x(HIP, 3, '6-8', 150, 'RPE 8'),
-        x(FEM_S, 3, '8-10', 90, 'RPE 8–9'), x(GEM_P, 4, '8-10', 90, 'RPE 8–9'),
+      { title: 'Día 2 — Torso (hipertrofia)', dow: 2, exercises: [
+        x(BANCA, 5, '10', 180, '65% 1RM · RPE 6–8'), x(REMO_B, 4, '10', 150, 'RPE 6–8 · tirón horizontal', [REMO_P]), x('Aperturas con mancuernas', 4, '12', 60, 'RPE 7–9', ['Cruce de poleas', PEC]),
+        x('Pushdown de tríceps', 3, '10', 60, 'RPE 7–9'), x(LAT_P, 3, '15', 60, 'RPE 7–9', [LAT]),
       ] },
-      { title: 'Torso B — moderado', dow: 3, exercises: [
-        x(INCL_M, 3, '8-12', 120, 'RPE 7–8'), x(JALON_N, 3, '8-12', 120, 'RPE 7–8'), x(REMO_U, 3, '10-12', 90, 'RPE 8 · por brazo, codo pegado'),
-        x(FONDOS_P, 3, '8-12', 120, 'RPE 8', [HAMMER]), x(LAT_P, 3, '12-15', 60, 'RPE 8–9'), x(FACE, 3, '12-15', 60, 'RPE 8–9'),
-        x(CURL_I, 3, '10-12', 60, 'RPE 8–9'), x(SOBRE_CAB, 3, '10-12', 60, 'RPE 8–9'),
+      { title: 'Día 3 — Pierna (liviano)', dow: 3, exercises: [
+        x(PRENSA, 3, '8', 150, 'RPE 5,5–7,5'), x(RUMANO, 3, '8', 150, 'RPE 5,5–7,5 · bisagra de cadera', [HIP]), x(CUAD, 3, '10', 90, 'RPE 6,5–8,5'), x(GEM_S, 4, '15', 60, 'RPE 6,5–8,5'),
       ] },
-      { title: 'Pierna B — moderado', dow: 4, exercises: [
-        x(BULGARA, 3, '8-12', 120, 'RPE 8 · por pierna'), x(PRENSA, 3, '10-12', 120, 'RPE 8'), x(FEM_A, 3, '10-12', 90, 'RPE 8–9'),
-        x('Hiperextensiones', 3, '10-12', 90, 'RPE 8 · foco glúteo'), x(ABDUC, 3, '12-15', 60, 'RPE 9'), x(GEM_S, 4, '12-15', 60, 'RPE 8–9'),
+      { title: 'Día 4 — Torso (liviano)', dow: 4, exercises: [
+        x(MILITAR_B, 3, '8', 150, '67,5% 1RM · RPE 5,5–7,5'), x(JALON, 3, '8', 120, 'RPE 5,5–7,5 · tirón vertical', [DOMI]), x(FONDOS_P, 3, '10', 120, 'RPE 6,5–8,5'),
+        x(CURL, 3, '15', 60, 'RPE 6,5–8,5'), x(FACE, 2, '15', 60, 'RPE 6,5–8,5'),
       ] },
-      { title: 'Torso C — liviano', dow: 5, exercises: [
-        x(SMITH_I, 3, '10-15', 120, 'RPE 7–8', [HAMMER]), x(REMO_AB, 3, '10-15', 120, 'RPE 8'), x(PULLOVER, 2, '12-15', 60, 'RPE 8–9'),
-        x(CRUCE_BA, 3, '12-15', 60, 'RPE 9'), x(PAJARO, 3, '15-20', 60, 'RPE 9', [PAJARO_M]), x('Elevaciones laterales inclinado', 3, '15-20', 60, 'RPE 9'),
-        x(MARTILLO, 3, '10-15', 60, 'RPE 9'), x(SOGA, 3, '12-15', 60, 'RPE 9'),
+      { title: 'Día 5 — Pierna (fuerza)', dow: 5, exercises: [
+        x(PM, 4, '6', 240, '80% 1RM · RPE 7–9 · variante de peso muerto'), x(SENTADILLA, 4, '6', 240, '80% 1RM · RPE 7–9 · variante de sentadilla', [HACK]),
+        x(FEM_S, 4, '8', 90, 'RPE 7–9'), x(GEM_P, 4, '8', 90, 'RPE 7–9'),
       ] },
-      { title: 'Pierna C — liviano', dow: 6, exercises: [
-        x('Sentadilla péndulo', 3, '10-15', 120, 'RPE 8', ['Sentadilla en Smith']), x('Peso muerto rumano con mancuernas', 3, '10-12', 120, 'RPE 7–8'),
-        x('Hip thrust en máquina', 3, '12-15', 90, 'RPE 8–9'), x(CUAD, 3, '12-15', 60, 'RPE 9'), x(FEM_S, 2, '12-15', 60, 'RPE 9'),
-        x('Gemelos en prensa', 4, '12-15', 60, 'RPE 9'), x(ADUC, 2, '12-15', 60, 'RPE 8–9'),
+      { title: 'Día 6 — Torso (fuerza)', dow: 6, exercises: [
+        x(BANCA, 5, '6', 210, '80% 1RM · RPE 7–9'), x(REMO_T, 4, '6', 150, 'RPE 7–9 · tirón horizontal', [REMO_B]), x(MILITAR_B, 3, '6', 180, '80% 1RM · RPE 7–9'),
+        x(DOMI, 4, '6', 150, 'RPE 7–9 · con lastre si hace falta', [JALON]),
       ] },
     ],
   },

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Level, RoutineReview } from '@/lib/types';
 import { LEVELS } from '@/lib/types';
-import { METHODOLOGY_LABELS, type Review } from '@/lib/ai/review-types';
+import { METHODOLOGY_LABELS, SELECTABLE_METHODS, type Review } from '@/lib/ai/review-types';
 import { LevelChips, saveTrainingInfo } from '@/components/LevelPicker';
 import { fmtDate } from '@/lib/utils';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -25,7 +25,7 @@ export default function AiReview({ routineId, studentId, studentName, goal, init
   routineId: string; studentId: string; studentName: string; goal: string; initialLevel: Level | null; initialReviews: RoutineReview[];
 }) {
   const [level, setLevel] = useState<Level | null>(initialLevel);
-  const [method, setMethod] = useState<Methodology>('guia');
+  const [method, setMethod] = useState<Methodology>('piramide');
   const [reviews, setReviews] = useState(initialReviews);
   const [shownId, setShownId] = useState(initialReviews[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
@@ -100,7 +100,7 @@ export default function AiReview({ routineId, studentId, studentName, goal, init
           <div className="stack" style={{ gap: 6, minWidth: 0 }}>
             <span className="type">Marco de referencia</span>
             <div className="chips" role="radiogroup" aria-label="Marco de referencia">
-              {(Object.keys(METHODOLOGY_LABELS) as Methodology[]).map((m) => (
+              {(SELECTABLE_METHODS as readonly Methodology[]).map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={method === m} disabled={busy}
                   className={`chip ${method === m ? 'on' : ''}`} onClick={() => setMethod(m)}>
                   {METHODOLOGY_LABELS[m]}
@@ -108,9 +108,8 @@ export default function AiReview({ routineId, studentId, studentName, goal, init
               ))}
             </div>
             <span className="small muted">
-              {method === 'guia' ? 'Tu guía de Notion: volúmenes y progresión por nivel, reglas de RIR y fallo, descargas y anatomía de cada grupo.'
-                : method === 'evidencia' ? 'Consenso de la investigación actual (volumen, cercanía al fallo, ejercicios en estiramiento, descansos) y la práctica aceptada en el gimnasio.'
-                : method === 'piramide' ? 'Volumen, intensidad y frecuencia según Helms (RIR, 10–20 series por grupo, 2×/semana).'
+              {method === 'evidencia' ? 'Consenso de la investigación actual (volumen, cercanía al fallo, ejercicios en estiramiento, descansos) y la práctica aceptada en el gimnasio.'
+                : method === 'piramide' ? 'Tu apunte de la Pirámide de Helms: adherencia, VIF (10–20 series por grupo, 2+ veces por semana, solapamiento), progresión por nivel, selección, descansos y tempo.'
                 : method === 'heavy_duty' ? 'Alta intensidad según Mentzer: pocas series al fallo y mucha recuperación.'
                 : 'Evalúa con los dos marcos y te muestra en qué coinciden y en qué no.'}
             </span>

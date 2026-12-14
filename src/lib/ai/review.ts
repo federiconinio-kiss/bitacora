@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod/v4';
 import type { FullRoutine, Measurement } from '@/lib/types';
 import { DAYS } from '@/lib/utils';
-import { GUIDE_PLAN, GUIDE_PRINCIPLES } from './guide';
+import { GUIDE_PLAN, GUIDE_PYRAMID } from './guide';
 import { modelOf } from '@/lib/plan/engine';
 import { AiError, parseWithClaude } from './claude';
 
@@ -10,7 +10,7 @@ export type Methodology = 'guia' | 'evidencia' | 'piramide' | 'heavy_duty' | 'am
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
 
 export const METHODOLOGIES: Record<Methodology, string> = {
-  guia: 'Guía de hipertrofia de Fede',
+  guia: 'The Muscle & Strength Pyramid (Training)', // ya no se ofrece: las revisiones viejas se muestran con su etiqueta
   evidencia: 'Evidencia científica actual y práctica aceptada',
   piramide: 'The Muscle & Strength Pyramid (Training)',
   heavy_duty: 'Heavy Duty (alta intensidad)',
@@ -62,13 +62,7 @@ Escribí en español rioplatense, con voseo, claro y directo, sin vueltas. Fede 
 
 Evaluá según el marco que te pida Fede:
 
-MARCO "The Muscle & Strength Pyramid (Training)" (Eric Helms y colaboradores). Ideas centrales, en orden de importancia:
-1. Adherencia: la rutina tiene que ser realista para el alumno (tiempo, días, gusto) y sostenible.
-2. Volumen, intensidad y frecuencia: es lo que más pesa. Para hipertrofia, series efectivas semanales por grupo muscular: como referencia general, unas 10–20 en intermedios, menos para principiantes (con 6–12 suele alcanzar) y algo más para avanzados en grupos prioritarios. Cada grupo idealmente al menos 2 veces por semana. Rangos de repeticiones variados (aprox. 6–15 en la mayoría, algo más en aislamientos), con la mayoría de las series a 1–3 repeticiones de reserva (RIR), compuestos más lejos del fallo y aislamientos más cerca.
-3. Progresión: sobrecarga progresiva planificada (por ejemplo, doble progresión), más simple en principiantes y más estructurada (periodización, descargas) en avanzados.
-4. Selección de ejercicios: cubrir todos los patrones y grupos, con rangos de movimiento completos, y priorizar lo que el objetivo pide.
-5. Descansos: suficientes para rendir (2–3 min en compuestos, 1–2 min en aislamientos).
-6. Tempo: lo que menos importa; controlar la fase excéntrica.
+${GUIDE_PYRAMID}
 
 MARCO "Heavy Duty" (Mike Mentzer, entrenamiento de alta intensidad). Ideas centrales:
 - Intensidad máxima: cada serie efectiva llevada al fallo muscular real (y a veces más allá con repeticiones forzadas, negativas o rest-pause), con muy buena técnica.
@@ -88,8 +82,6 @@ MARCO "Evidencia científica actual y práctica aceptada". No sigas a un autor: 
 - Progresión y gestión de la fatiga: sobrecarga progresiva medible (por ejemplo, doble progresión), descargas cuando caen el rendimiento o la recuperación, y priorizar al principio de la sesión lo más importante para el objetivo.
 - Práctica aceptada: entrada en calor específica, compuestos antes que aislamientos, sesiones de duración realista (aprox. 45–90 minutos), adherencia y preferencias del alumno, y adaptar los ejercicios ante lesiones o molestias.
 - Si una recomendación tiene evidencia débil o discutida, decilo ("la evidencia es limitada", "es una práctica habitual") en vez de presentarla como un hecho.
-
-${GUIDE_PRINCIPLES}
 
 ${GUIDE_PLAN}
 

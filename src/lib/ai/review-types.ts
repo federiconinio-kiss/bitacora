@@ -15,6 +15,8 @@ export type Review = {
   }[];
   puntos_fuertes: string[];
 };
+/** Marcos que se pueden elegir (la "Guía de Fede" quedó sólo para mostrar revisiones viejas). */
+export const SELECTABLE_METHODS = ['piramide', 'evidencia', 'heavy_duty', 'ambas'] as const;
 export const METHODOLOGY_LABELS = {
   guia: 'Guía de Fede',
   evidencia: 'Evidencia científica',
