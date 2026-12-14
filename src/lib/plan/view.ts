@@ -32,12 +32,12 @@ export function modelWhy(level: Level, cfg: RexCfg) {
     case 'bloque': {
       if (!isBasic(cfg.exercise)) {
         const ir = cfg.rep_min >= 6 ? Math.max(cfg.rep_min - 2, Math.ceil(cfg.rep_min * 0.7)) : cfg.rep_min;
-        return `Compuesto secundario: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg en acumulación; en intensificación baja a ${ir} reps más pesado; afina y la última semana es mantenimiento.`;
+        return `Compuesto secundario: sube ${inc} kg en acumulación dentro de su rango; en intensificación baja hasta ${ir} reps con más peso; afina y la última semana es ${/^press militar/i.test(cfg.exercise.name) ? 'el test AMRAP' : 'mantenimiento'}.`;
       }
       const r = blockRole(cfg);
       return r === 'tec' ? `Día de técnica: singles livianos (3×1), +${inc} kg cuando toca; la anteúltima semana afina.`
-        : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación sigue subiendo con ${cfg.rep_min} → ${Math.max(1, cfg.rep_min - 2)} reps; afina y la última semana es el test AMRAP.`
-        : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación pasa a series pesadas de 5 → 3 reps (si no tiene día de fuerza, acá se hace el test AMRAP).`;
+        : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación vuelve un escalón y sube con ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 3)} reps; afina y la última semana es el test AMRAP.`
+        : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 4)} reps con más carga cada semana (si no tiene día de fuerza, acá se hace el test AMRAP).`;
     }
     default: return 'Sin objetivos semanales: lo ajustás vos, como hasta ahora.';
   }

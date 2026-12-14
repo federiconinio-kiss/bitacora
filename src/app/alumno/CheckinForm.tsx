@@ -24,7 +24,7 @@ export default function CheckinForm({ routineId, week }: { routineId: string; we
     <section className="sheet stack" aria-labelledby="ck-h">
       <span className="tape" />
       <div>
-        <h2 id="ck-h" className="h-hand" style={{ margin: 0 }}>Cerraste la ola: chequeo de 1 minuto</h2>
+        <h2 id="ck-h" className="h-hand" style={{ margin: 0 }}>Cerraste un bloque: chequeo de 1 minuto</h2>
         <p className="muted" style={{ margin: '4px 0 0' }}>Respondelo después de tu último entrenamiento de la semana. Decide si la que viene es de descarga.</p>
       </div>
       <ol className="checkin" style={{ margin: 0, paddingLeft: 22 }}>

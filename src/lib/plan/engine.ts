@@ -115,10 +115,15 @@ export const blockRole = (c: Pick<RexCfg, 'rep_max'>): BlockRole => (c.rep_max <
 const BLOCK_OFF: Record<BlockRole, number[]> = {
   hip: [0, 1, 2, 2, 3, 4, 5, 6, 7, 8],
   tec: [0, 1, 2, 2, 3, 4, 4, 5, 6, 7],
-  fue: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], // Helms: la intensificación sigue subiendo (más carga, menos reps), sin volver atrás
+  fue: [0, 1, 2, 3, 4, 5, 3, 4, 5, 7], // Helms: al cambiar de bloque vuelve un escalón y sigue subiendo con 5 → 2 reps
 };
 /** Día de hipertrofia de un básico: % sobre la carga inicial (acumulación 4×10→4×8, intensificación pesada 5→4→3→3 reps). */
-const HIP_PCT = [0, 0.03, 0.06, 0.06, 0.09, 0.12, 0.235, 0.27, 0.31, 0.35];
+const HIP_PCT = [0, 0.03, 0.06, 0.06, 0.09, 0.12, 0.06, 0.11, 0.17, 0.22];
+/** Intensificación con objetivo hipertrofia (Helms): series livianas de 10 → 6 reps y pesadas de 5 → 2. */
+const HIP_INT_DROP = [0, 1, 3, 4];
+const FUE_INT_DROP = [0, 1, 2, 3];
+/** Levantamientos que se testean con AMRAP en la semana de marcas (Helms, hipertrofia: sentadilla, peso muerto, empuje horizontal y vertical). */
+const TESTED_SEC = /^press militar/i;
 /** Compuestos secundarios del avanzado: saltos acumulados (piernas y remos con barra suben más rápido; mancuernas, más lento). */
 const SEC_OFF = { fast: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10], mid: [0, 1, 1, 2, 2, 3, 4, 4, 5, 6], slow: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4] };
 const secPace = (e: ExInfo): keyof typeof SEC_OFF =>
@@ -190,9 +195,11 @@ export function computePhases(level: Level, weeks: number, waves: boolean, check
       : k <= Math.round(weeks / 2) ? 'acumulacion' : k <= weeks - 2 ? 'intensificacion' : 'realizacion';
     if (!waves) { out.push({ week: k, step: null, deload: false, wave: 1, label: block, checkin: false }); continue; }
     if (level === 'avanzado') {
-      // Bloques: olas seguidas sin chequeo; la anteúltima semana afina (mitad de series) y la última mide marcas.
+      // Bloques (Helms): acumulación > [descarga si el chequeo lo pide] > intensificación > afinar > marcas.
+      const acc = Math.round(weeks / 2);
+      const dl = weeks >= 8 && checkinResult(byWeek.get(acc)).deload && k === acc + 1;
       const taper = k === weeks - 1;
-      out.push({ week: k, step: taper ? 3 : (k - 1) % 3, deload: taper, wave: Math.floor((k - 1) / 3) + 1, label: block, checkin: false });
+      out.push({ week: k, step: taper || dl ? 3 : (k - 1) % 3, deload: taper || dl, wave: Math.floor((k - 1) / 3) + 1, label: dl ? 'descarga' : block, checkin: weeks >= 8 && k === acc });
       continue;
     }
     const deload = step === 3;
@@ -308,77 +315,98 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
-      // Bloques del avanzado (guía de simulación): 6 semanas de acumulación, 4 de intensificación, afinar y marcas.
-      const N = phases.length, acc = Math.round(N / 2), intEnd = N - 2, intLen = Math.max(intEnd - acc, 0);
-      const idxOf = (kk: number) => (kk <= acc ? Math.floor(((kk - 1) * 6) / acc) : 6 + Math.floor(((kk - acc - 1) * 4) / Math.max(intLen, 1)));
+      // Bloques del avanzado (Helms, objetivo hipertrofia): acumulación, [descarga], intensificación, afinar y marcas.
+      const N = phases.length;
+      const accW = phases.filter((p) => p.label === 'acumulacion').map((p) => p.week);
+      const intW = phases.filter((p) => p.label === 'intensificacion').map((p) => p.week);
+      // Índice 0–5 en acumulación y 6–9 en intensificación (si dura 3 semanas: 6, 8, 9). -1 = otra fase.
+      const idxOf = (kk: number) => {
+        const a = accW.indexOf(kk);
+        if (a >= 0) return Math.floor((a * 6) / accW.length);
+        const b = intW.indexOf(kk);
+        if (b >= 0) return intW.length <= 1 ? 9 : 6 + Math.round((b * 3) / (intW.length - 1));
+        return -1;
+      };
       const w0 = cfg.target_weight ?? outcomes[1]?.weight ?? null;
       const basic = isBasic(cfg.exercise);
       // Básicos: cada día progresa distinto según su rango (hipertrofia, técnica o fuerza). Secundarios: un solo esquema.
       const role: BlockRole | 'sec' = basic ? blockRole(cfg) : 'sec';
       const offs = role === 'sec' ? SEC_OFF[secPace(cfg.exercise)] : role === 'hip' ? null : BLOCK_OFF[role];
       const offAt = (i: number) => (offs ? offs[Math.min(i, 9)] : 0);
+      const rndW = (x: number) => (inc >= 2.5 ? round25(x) : roundTo(x, inc));
       const at = (i: number) => (w0 == null ? null
         : role === 'hip' ? round25(w0 * (1 + HIP_PCT[Math.min(i, 9)])) - inc * lag
         : w0 + inc * (offAt(i) - lag));
-      // Secundarios en intensificación: menos reps (8–10 → 6, 6–8 → 5, 10–12 → 8) y una serie menos si eran 4+ de 8+ reps.
+      // Secundarios en intensificación: menos reps (8–10 → 6, 6–8 → 5, 10–12 → 8) bajando de a una, y una serie menos si eran 4+ de 8+ reps.
       const secReps = cfg.rep_min >= 6 ? Math.max(cfg.rep_min - 2, Math.ceil(cfg.rep_min * 0.7)) : cfg.rep_min;
       const secSets = cfg.sets >= 4 && cfg.rep_max >= 8 ? cfg.sets - 1 : cfg.sets;
-      const amrapHere = role === 'fue' || (role === 'hip' && !!peers && !peers.some((o) => o !== cfg && o.exercise.name === cfg.exercise.name && blockRole(o) === 'fue'));
-      if (k <= intEnd) {
-        const i = idxOf(k);
+      const repsAt = (i: number, prevT?: Target, w?: number | null) => {
+        if (role === 'tec') return 1;
+        if (role === 'hip') return i < 6 ? Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2)) : Math.max(1, cfg.rep_max - HIP_INT_DROP[i - 6]);
+        if (role === 'fue') return i < 6 ? Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2][i]) : Math.max(1, cfg.rep_max - FUE_INT_DROP[i - 6]);
+        if (i >= 6) {
+          const r = Math.min(cfg.rep_max, secReps + [2, 1, 0, 0][i - 6]);
+          // Si el plan mantiene el peso, mantiene también las reps (no baja reps con el mismo peso).
+          return prevT && prevT.kind !== 'deload' && w === (prevT.weight ?? null) && i > 6 ? Math.max(r, prevT.reps) : r;
+        }
+        // Secundarios que no suben todas las semanas: la semana que sube el peso hace 1 rep menos que el techo
+        // y la que mantiene el peso suma esa rep (nunca mismo peso con menos reps).
+        if (secPace(cfg.exercise) === 'fast') return Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2));
+        return prevT && w === (prevT.weight ?? null) && prevT.kind !== 'deload' ? Math.min(cfg.rep_max, prevT.reps + 1) : Math.max(cfg.rep_min, cfg.rep_max - 1);
+      };
+      const tested = role === 'fue'
+        || (role === 'hip' && !!peers && !peers.some((o) => o !== cfg && o.exercise.name === cfg.exercise.name && blockRole(o) === 'fue'))
+        || (role === 'sec' && TESTED_SEC.test(cfg.exercise.name));
+      const i = idxOf(k);
+      if (ph?.label === 'descarga') {
+        // Descarga entre bloques (Helms): repetir la última semana con 2/3 de las series y −5 % de carga.
+        const ref = prev ?? { weight: w0, reps: repsAt(5), sets: cfg.sets } as Target;
+        t = { weight: ref.weight == null ? null : rndW(ref.weight * 0.95), reps: ref.reps, reps_max: null, sets: Math.max(1, Math.round((ref.sets * 2) / 3)), kind: 'deload',
+          note: 'Descarga entre bloques: 2/3 de las series y un 5 % menos de peso, para llegar fresco a la intensificación' };
+      } else if (i >= 0) {
         // Si la semana pasada no la completó, no avanza: mantiene el peso (y todo lo que sigue se corre).
-        if (prev && po && po.status !== 'hit' && k > 1) {
-          const step = role === 'hip' ? (w0 == null ? 0 : Math.round(((at(i) ?? 0) - (at(idxOf(k - 1)) ?? 0)) / inc)) : offAt(i) - offAt(idxOf(k - 1));
+        const prevI = idxOf(k - 1) >= 0 ? idxOf(k - 1) : idxOf(k - 2);
+        if (prev && po && prev.kind !== 'deload' && po.status !== 'hit' && prevI >= 0) {
+          const step = role === 'hip' ? (w0 == null ? 0 : Math.round(((at(i) ?? 0) - (at(prevI) ?? 0)) / inc)) : offAt(i) - offAt(prevI);
           if (step > 0) lag += step;
         }
         const w = at(i);
-        const accR = Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2));
-        // Secundarios que no suben todas las semanas: la semana que sube el peso hace 1 rep menos que el techo
-        // y la que mantiene el peso suma esa rep (nunca mismo peso con menos reps).
-        const paced = role === 'sec' && secPace(cfg.exercise) !== 'fast';
-        const secAcc = !paced ? accR
-          : k > 1 && prev && w === (prev.weight ?? null) && i < 6 && idxOf(k - 1) < 6 ? Math.min(cfg.rep_max, prev.reps + 1)
-          : Math.max(cfg.rep_min, cfg.rep_max - 1);
-        const r = role === 'tec' ? 1
-          : role === 'hip' ? (i < 6 ? accR : Math.min(cfg.rep_max, [5, 4, 3, 3][i - 6]))
-          : role === 'sec' ? (i < 6 ? secAcc : secReps)
-          : i < 6 ? Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2][i]) : Math.max(1, cfg.rep_min - [0, 1, 1, 2][i - 6]);
+        const r = repsAt(i, prev, w);
         const sets = role === 'sec' && i >= 6 ? secSets : cfg.sets;
         const pw = prev?.weight ?? null;
         const phaseName = i < 6 ? 'Acumulación' : 'Intensificación';
         const dayName = role === 'hip' ? 'día de hipertrofia' : role === 'tec' ? 'día de técnica' : role === 'fue' ? 'día de fuerza' : 'compuesto secundario';
+        const firstInt = i >= 6 && prevI >= 0 && prevI < 6;
         const kind: TargetKind = !prev ? 'start'
-          : po && po.status === 'missed' && w === pw ? 'repeat'
-          : po && po.status === 'fail' && w === pw ? 'keep'
+          : po && po.status === 'missed' && w === pw && prev.kind !== 'deload' ? 'repeat'
+          : po && po.status === 'fail' && w === pw && prev.kind !== 'deload' ? 'keep'
+          : firstInt && (prev.kind === 'deload' || (w != null && pw != null && w <= pw)) ? 'start'
           : w != null && pw != null && w > pw ? 'up'
           : w != null && pw != null && w < pw ? 'start'
           : r > (prev.reps ?? r) ? 'reps' : 'hold';
         const why = kind === 'repeat' ? 'no se hizo la semana pasada: repite el peso'
           : kind === 'keep' && po?.status === 'fail' ? 'no completó la semana pasada: repite el peso'
-          : i === 6 && idxOf(k - 1) === 5 && role !== 'fue' && role !== 'tec' ? `pasa a series pesadas de ${r} reps${kind === 'up' ? `, +${fmtW((w ?? 0) - (pw ?? 0))} kg` : ''}`
-          : kind === 'up' ? `+${fmtW((w ?? 0) - (pw ?? 0))} kg`
-          : kind === 'start' && prev ? 'arranca el bloque de fuerza: menos peso y más reps que la semana pasada'
+          : firstInt && kind === 'start' ? `arranca la intensificación con ${r} reps; desde acá sube la carga y bajan las reps semana a semana`
+          : kind === 'up' ? `+${fmtW((w ?? 0) - (pw ?? 0))} kg${i >= 6 ? `, ${r} reps` : ''}`
+          : kind === 'start' && prev ? `${r} reps con un poco menos de peso que la semana pasada; sube semana a semana`
           : kind === 'reps' ? `mismo peso, +${r - (prev?.reps ?? r)} rep`
           : kind === 'hold' ? 'el plan mantiene el peso esta semana: consolidá' : 'semana 1';
         t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}` };
-      } else if (k === N && amrapHere) {
-        const peak = at(9);
-        t = { weight: peak == null ? null : round25(peak * 0.93), reps: 1, reps_max: null, sets: 1, kind: 'amrap', note: 'Marcas: todas las reps que puedas con buena técnica (AMRAP); con eso se estima el 1RM nuevo' };
-      } else if (role === 'sec') {
-        // Afinar (Helms): mitad de las series manteniendo la intensidad (~90 % de la última carga). Marcas: mantenimiento liviano.
-        const test = k === N, top = at(9);
-        t = {
-          weight: top == null ? null : roundTo(top * (test ? 0.8 : 0.9), inc), reps: Math.max(1, secReps - 1), reps_max: null, sets: half(cfg.sets), kind: 'taper',
-          note: test ? 'Semana de marcas: mantenimiento liviano, que te queden 3 en el tanque' : 'Afinar: la mitad de las series con un peso parecido al de las últimas semanas (se baja el volumen, no la intensidad)',
-        };
+      } else if (k === N && tested) {
+        // Marcas (Helms): un AMRAP por levantamiento principal al ~85–90 % del 1RM estimado con la última semana pesada.
+        const peak = at(9), pr = repsAt(9);
+        t = { weight: peak == null ? null : rndW(peak * (1 + (pr + 1) / 30) * 0.875), reps: 1, reps_max: null, sets: 1, kind: 'amrap',
+          note: 'Marcas: una sola serie con todas las reps que puedas con buena técnica (AMRAP); con eso se estima el 1RM nuevo' };
       } else {
-        // Afinar (Helms): mitad del volumen manteniendo la intensidad. En la semana de marcas, los días sin test van livianos.
+        // Afinar (Helms): ~mitad de las series, mismas reps que la última semana y no más de 10 % menos de carga.
+        // En la semana de marcas, lo que no se testea va liviano y con la mitad de las series.
         const test = k === N, top = at(9);
-        const f = test ? 0.85 : role === 'tec' ? 1 : 0.95;
+        const f = test ? (role === 'sec' ? 0.8 : 0.85) : role === 'tec' ? 1 : role === 'sec' ? 0.9 : 0.95;
+        const reps = role === 'tec' ? 1 : Math.max(1, repsAt(9));
         t = {
-          weight: top == null ? null : round25(top * f), reps: role === 'tec' ? 1 : role === 'fue' ? Math.max(1, cfg.rep_min - 1) : Math.min(cfg.rep_max, 3), reps_max: null,
-          sets: half(cfg.sets), kind: 'taper',
-          note: test ? 'Semana de marcas: este día va liviano; el test se hace en otro día de la semana' : 'Afinar: la mitad de las series con un peso parecido al de las últimas semanas (se baja el volumen, no la intensidad)',
+          weight: top == null ? null : rndW(top * f), reps, reps_max: null, sets: half(cfg.sets), kind: 'taper',
+          note: test ? (role === 'sec' ? 'Semana de marcas: mantenimiento liviano, que te queden 3 en el tanque' : 'Semana de marcas: este día va liviano; el test se hace en otro día de la semana')
+            : 'Afinar: la mitad de las series con un peso parecido al de las últimas semanas (se baja el volumen, no la intensidad)',
         };
       }
     }
@@ -470,9 +498,9 @@ export function weekGoal(level: Level, ph: Phase | undefined, weeks: number) {
   if (ph.deload) return { title: 'Semana de descarga', text: 'La mitad de las series y todo liviano. Es parte del plan: recuperás para la próxima ola.' };
   if (level === 'principiante') return { title: 'Subir de a poco', text: 'Si completás todas las reps, la semana que viene sumamos un poquito de peso. Si no llegás, repetimos el peso: no pasa nada.' };
   if (level === 'avanzado') {
-    if (ph.label === 'acumulacion') return { title: 'Bloque de acumulación', text: 'Volumen alto con pesos moderados. Los básicos van 3 veces: día de hipertrofia, día de técnica (singles livianos) y día de fuerza.' };
-    if (ph.label === 'intensificacion') return { title: 'Bloque de intensificación', text: 'Menos volumen y más peso: la fuerza es la protagonista.' };
-    return ph.week === weeks ? { title: 'Semana de marcas', text: 'Medimos cuánto progresaste: todas las reps que puedas con buena técnica.' } : { title: 'Afinar', text: 'Pocas reps y livianas para llegar descansado a las marcas.' };
+    if (ph.label === 'acumulacion') return { title: 'Bloque de acumulación', text: 'Volumen alto con pesos moderados, lejos del fallo. Los básicos van 3 veces: día de hipertrofia, día de técnica (singles livianos) y día de fuerza. Al terminar el bloque te hago 5 preguntas para ver si toca descarga.' };
+    if (ph.label === 'intensificacion') return { title: 'Bloque de intensificación', text: 'Cada semana un poco más de peso y menos reps. El esfuerzo sube: las últimas series quedan cerca del límite.' };
+    return ph.week === weeks ? { title: 'Semana de marcas', text: 'Una sola serie a tope (AMRAP) en los ejercicios principales para medir cuánto progresaste; el resto va liviano.' } : { title: 'Afinar', text: 'La mitad de las series con pesos parecidos a los de las últimas semanas: llegás descansado a las marcas.' };
   }
   const s = ph.step ?? 0;
   return [

@@ -96,7 +96,7 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
         )}
         {lastCk && ckRes && (
           <p className={`notice small ${ckRes.deload ? 'amber' : 'green'}`} style={{ margin: 0 }}>
-            Chequeo de la semana {lastCk.week}: {ckRes.yes} “sí” → {ckRes.deload ? 'semana de descarga' : 'sigue la ola'}.
+            Chequeo de la semana {lastCk.week}: {ckRes.yes} “sí” → {ckRes.deload ? 'semana de descarga' : 'sigue sin descarga'}.
             {lastCk.answers.some(Boolean) && <> Marcó: {CHECKIN_QUESTIONS.filter((_, i) => lastCk.answers[i]).map((q) => q.replace(/[¿?]/g, '')).join(' · ')}.</>}
             {ckRes.jointOnly && ' Sólo molestias articulares: conviene cambiar algún ejercicio.'}
           </p>

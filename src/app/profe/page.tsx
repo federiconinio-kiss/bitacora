@@ -69,8 +69,8 @@ export default async function TrainerHome() {
       if (c > 1 && !trainedWeeks.has(`${r.id}:${c - 1}`)) out.push({ tone: 'r', text: `No entrenó la semana ${c - 1}: repite el peso.` });
       if (phases[c - 1]?.deload) out.push({ tone: 'i', text: `Semana ${c}: descarga.` });
       const ck = cks.find((x) => x.week === c - 1) ?? cks.find((x) => x.week === c);
-      if (ck) { const res = checkinResult(ck.answers); out.push({ tone: res.deload ? 'a' : 'g', text: `Chequeo: ${res.yes} “sí” → ${res.deload ? 'descarga' : 'sigue la ola'}${res.jointOnly ? ' (molestias articulares)' : ''}.` }); }
-      else if (phases[c - 1]?.checkin) out.push({ tone: 'i', text: 'Cierra la ola: falta su chequeo.' });
+      if (ck) { const res = checkinResult(ck.answers); out.push({ tone: res.deload ? 'a' : 'g', text: `Chequeo: ${res.yes} “sí” → ${res.deload ? 'descarga' : 'sigue sin descarga'}${res.jointOnly ? ' (molestias articulares)' : ''}.` }); }
+      else if (phases[c - 1]?.checkin) out.push({ tone: 'i', text: 'Cierra un bloque: falta su chequeo.' });
     } else out.push({ tone: 'i', text: `Arranca el ${fmtDate(r.plan_start)}.` });
     return { id: r.student_id, name: st?.full_name || st?.email || 'Alumno', week: c, weeks: N, alerts: out };
   });
