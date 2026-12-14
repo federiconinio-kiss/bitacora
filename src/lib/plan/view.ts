@@ -28,7 +28,7 @@ export function modelWhy(level: Level, cfg: RexCfg) {
   switch (m) {
     case 'lineal': return `Si completa ${cfg.sets}×${cfg.rep_max} sube ${inc} kg; si no, repite el peso.`;
     case 'ola': return `Olas de 3 semanas: ${cfg.rep_max} → ${mid} → ${cfg.rep_min} reps, +${inc} kg por semana.`;
-    case 'doble': return `Mismo peso sumando reps hasta ${cfg.sets}×${cfg.rep_max}; ahí sube ${inc} kg.${level === 'avanzado' ? ' En intensificación mantiene las reps altas (una serie menos si tenía 4); afina liviano y la última semana es mantenimiento.' : ''}`;
+    case 'doble': return `Mismo peso sumando reps hasta ${cfg.sets}×${cfg.rep_max}; ahí sube ${inc} kg.${level === 'avanzado' ? ' En intensificación mantiene las reps altas (una serie menos si tenía 4); afina con la mitad de las series y un peso parecido, y la última semana es mantenimiento.' : ''}`;
     case 'bloque': {
       if (!isBasic(cfg.exercise)) {
         const ir = cfg.rep_min >= 6 ? Math.max(cfg.rep_min - 2, Math.ceil(cfg.rep_min * 0.7)) : cfg.rep_min;
@@ -36,7 +36,7 @@ export function modelWhy(level: Level, cfg: RexCfg) {
       }
       const r = blockRole(cfg);
       return r === 'tec' ? `Día de técnica: singles livianos (3×1), +${inc} kg cuando toca; la anteúltima semana afina.`
-        : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación vuelve a ${cfg.rep_max} y la última semana es el test AMRAP.`
+        : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación sigue subiendo con ${cfg.rep_min} → ${Math.max(1, cfg.rep_min - 2)} reps; afina y la última semana es el test AMRAP.`
         : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación pasa a series pesadas de 5 → 3 reps (si no tiene día de fuerza, acá se hace el test AMRAP).`;
     }
     default: return 'Sin objetivos semanales: lo ajustás vos, como hasta ahora.';

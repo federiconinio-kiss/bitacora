@@ -115,7 +115,7 @@ export const blockRole = (c: Pick<RexCfg, 'rep_max'>): BlockRole => (c.rep_max <
 const BLOCK_OFF: Record<BlockRole, number[]> = {
   hip: [0, 1, 2, 2, 3, 4, 5, 6, 7, 8],
   tec: [0, 1, 2, 2, 3, 4, 4, 5, 6, 7],
-  fue: [0, 1, 2, 3, 4, 5, 3, 4, 5, 6],
+  fue: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], // Helms: la intensificación sigue subiendo (más carga, menos reps), sin volver atrás
 };
 /** Día de hipertrofia de un básico: % sobre la carga inicial (acumulación 4×10→4×8, intensificación pesada 5→4→3→3 reps). */
 const HIP_PCT = [0, 0.03, 0.06, 0.06, 0.09, 0.12, 0.235, 0.27, 0.31, 0.35];
@@ -129,6 +129,7 @@ export const isBasic = (e: ExInfo) => BASICS.test(e.name);
 export const roundW = (x: number) => Math.round(x * 2) / 2;
 const round25 = (x: number) => Math.round(x / 2.5) * 2.5;
 export const fmtW = (n: number | null | undefined) => (n == null ? '—' : (Math.round(Number(n) * 100) / 100).toLocaleString('es-AR'));
+const roundTo = (x: number, step: number) => Math.round(x / step) * step;
 const half = (n: number) => Math.max(1, Math.ceil(n / 2));
 const mid = (a: number, b: number) => Math.round((a + b) / 2);
 
@@ -270,8 +271,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       if (!prev) t = { weight: cfg.target_weight, reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow, kind: 'start', note: 'Semana 1' };
       else if (adv && ph!.label === 'realizacion' && (ph!.deload || k === phases.length)) {
         const w = cur(), test = k === phases.length;
-        t = { weight: w == null ? null : rnd(w * (test ? 0.88 : 0.72)), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'taper',
-          note: test ? 'Semana de marcas: mantenimiento moderado, que te queden 2 en el tanque' : 'Afinar: la mitad de las series y bastante más liviano para llegar descansado a las marcas' };
+        t = { weight: w == null ? null : rnd(w * (test ? 0.85 : 0.9)), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'taper',
+          note: test ? 'Semana de marcas: mantenimiento moderado, que te queden 2 en el tanque' : 'Afinar: la mitad de las series con un peso parecido (se baja el volumen, no la intensidad)' };
       } else if (ph?.deload) t = { weight: lastReal() ? base(lastReal()!.t, lastReal()!.o) : base(prev, po), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
       else {
         const ref = lastReal() ?? { t: prev, o: po!, k: k - 1 };
@@ -341,7 +342,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const r = role === 'tec' ? 1
           : role === 'hip' ? (i < 6 ? accR : Math.min(cfg.rep_max, [5, 4, 3, 3][i - 6]))
           : role === 'sec' ? (i < 6 ? secAcc : secReps)
-          : Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2, 0, 1, 2, 2][i]);
+          : i < 6 ? Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2][i]) : Math.max(1, cfg.rep_min - [0, 1, 1, 2][i - 6]);
         const sets = role === 'sec' && i >= 6 ? secSets : cfg.sets;
         const pw = prev?.weight ?? null;
         const phaseName = i < 6 ? 'Acumulación' : 'Intensificación';
@@ -364,20 +365,20 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const peak = at(9);
         t = { weight: peak == null ? null : round25(peak * 0.93), reps: 1, reps_max: null, sets: 1, kind: 'amrap', note: 'Marcas: todas las reps que puedas con buena técnica (AMRAP); con eso se estima el 1RM nuevo' };
       } else if (role === 'sec') {
-        // Afinar: mitad de series con la carga inicial. Marcas: mantenimiento moderado, sin fallo.
-        const test = k === N;
+        // Afinar (Helms): mitad de las series manteniendo la intensidad (~90 % de la última carga). Marcas: mantenimiento liviano.
+        const test = k === N, top = at(9);
         t = {
-          weight: test ? at(4) : w0, reps: test ? secReps : Math.max(1, secReps - 1), reps_max: null, sets: half(cfg.sets), kind: 'taper',
-          note: test ? 'Semana de marcas: mantenimiento moderado, que te queden 2 en el tanque' : 'Afinar: la mitad de las series y liviano para llegar descansado a las marcas',
+          weight: top == null ? null : roundTo(top * (test ? 0.8 : 0.9), inc), reps: Math.max(1, secReps - 1), reps_max: null, sets: half(cfg.sets), kind: 'taper',
+          note: test ? 'Semana de marcas: mantenimiento liviano, que te queden 3 en el tanque' : 'Afinar: la mitad de las series con un peso parecido al de las últimas semanas (se baja el volumen, no la intensidad)',
         };
       } else {
-        // Afinar (y en la semana de marcas, los días sin test): mitad de series, liviano.
-        const test = k === N;
-        const w = role === 'hip' ? at(6) : at(role === 'fue' ? 2 : 5);
+        // Afinar (Helms): mitad del volumen manteniendo la intensidad. En la semana de marcas, los días sin test van livianos.
+        const test = k === N, top = at(9);
+        const f = test ? 0.85 : role === 'tec' ? 1 : 0.95;
         t = {
-          weight: w, reps: role === 'tec' ? 1 : Math.min(cfg.rep_max, 3), reps_max: null,
-          sets: role === 'tec' ? cfg.sets : half(cfg.sets), kind: 'taper',
-          note: test ? 'Semana de marcas: este día va liviano; el test se hace en otro día de la semana' : 'Afinar: la mitad de las series y liviano para llegar descansado a las marcas',
+          weight: top == null ? null : round25(top * f), reps: role === 'tec' ? 1 : role === 'fue' ? Math.max(1, cfg.rep_min - 1) : Math.min(cfg.rep_max, 3), reps_max: null,
+          sets: half(cfg.sets), kind: 'taper',
+          note: test ? 'Semana de marcas: este día va liviano; el test se hace en otro día de la semana' : 'Afinar: la mitad de las series con un peso parecido al de las últimas semanas (se baja el volumen, no la intensidad)',
         };
       }
     }
