@@ -471,3 +471,27 @@ button.plan-cell { cursor: pointer; }
 .plan-logic summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .stamp.helms { background: rgba(47,122,75,.1); color: var(--green); border-color: var(--green); }
 .plan-why { position: sticky; left: 0; white-space: normal; box-sizing: border-box; width: min(640px, calc(100vw - 84px)); }
+
+/* Cierre de semana (alumno, tarjeta "Mi plan") */
+.wk { border-top: 1px dashed var(--graphite-3); padding-top: 10px; }
+.wk-title { font-size: 1.5rem; margin: 0; line-height: 1.15; color: var(--green); }
+.wk-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.wk-row { padding: 6px 0; border-bottom: 1px dashed rgba(150, 175, 205, .6); }
+.wk-line { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.wk-name { min-width: 0; }
+.wk-val { font-family: var(--f-hand); font-size: 1.3rem; color: var(--ink); white-space: nowrap; }
+.wk-val b { font-weight: 700; margin: 0 2px; }
+.wk-up b, .wk-reps b { color: var(--green); }
+.wk-down b { color: var(--red); }
+.wk-same b, .wk-wave b { color: var(--amber); }
+.wk-sub { font-size: .92rem; color: var(--graphite-2); margin-top: 1px; line-height: 1.3; }
+.wk-sub .type { font-size: .78rem; }
+
+.wk-all { margin-top: 6px; }
+.wk-all summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+/* Historial: "lo que viene" según el plan */
+.chart .next-line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 5; opacity: .7; }
+.chart .dot.next { fill: var(--paper); stroke: var(--ink); stroke-dasharray: 3 3; }
+.chart .label.next { font-size: 18px; opacity: .8; }
+.chart .axis-next { font-family: var(--f-type); font-size: 13px; fill: var(--ink); }
+.next-tag { color: var(--graphite-2); }

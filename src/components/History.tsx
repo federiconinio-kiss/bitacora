@@ -2,7 +2,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import type { FullRoutine, Measurement, SetLog } from '@/lib/types';
 import { MEASURE_FIELDS } from '@/lib/types';
-import { DAYS, fmtDate, weekStart } from '@/lib/utils';
+import { DAYS, daysBetween, fmtDate, weekStart } from '@/lib/utils';
 import LineChart, { type Point } from './LineChart';
 
 type Metric = 'peso' | 'volumen' | 'reps' | 'e1rm';
@@ -82,7 +82,19 @@ export function E1rmExplainer() {
   );
 }
 
-export function TrainingHistory({ routine, logs }: { routine: FullRoutine; logs: SetLog[] }) {
+/** Objetivo que viene según el plan (sólo lo ve el alumno en su historial). */
+export interface NextTarget { weight: number; sets: number; reps: number; repsMax: number | null; kind: string; when: string }
+const nextScheme = (n: NextTarget) => (n.kind === 'amrap' ? 'máx. reps' : `${n.sets}×${n.reps}${n.repsMax && n.repsMax !== n.reps ? `–${n.repsMax}` : ''}`);
+
+/** "+15 kg en 4 semanas": cuánto subió el peso máximo desde la primera semana registrada. */
+function gainText(pts: Point[]) {
+  if (pts.length < 2) return null;
+  const d = pts[pts.length - 1].y - pts[0].y;
+  const wk = Math.max(1, Math.round(daysBetween(pts[0].x, pts[pts.length - 1].x) / 7));
+  return d > 0 ? `+${kg(d)} kg en ${wk} ${wk === 1 ? 'semana' : 'semanas'}` : null;
+}
+
+export function TrainingHistory({ routine, logs, next }: { routine: FullRoutine; logs: SetLog[]; next?: Record<string, NextTarget> }) {
   const [metric, setMetric] = useState<Metric>('peso');
   const [dayId, setDayId] = useState<string>('all');
   const [openTable, setOpenTable] = useState<string | null>(null);
@@ -125,6 +137,8 @@ export function TrainingHistory({ routine, logs }: { routine: FullRoutine; logs:
               const sess = sessionsOf(main);
               const last = sess[0];
               const open = openTable === re.id;
+              const nx = next?.[re.id];
+              const gain = metric === 'peso' ? gainText(pts) : null;
               return (
                 <div key={re.id} style={{ minWidth: 0 }}>
                   <div className="row between wrap" style={{ gap: 4 }}>
@@ -136,7 +150,15 @@ export function TrainingHistory({ routine, logs }: { routine: FullRoutine; logs:
                       Última sesión ({fmtDate(last.day)}): <b className="ink" style={{ fontSize: '1.2rem' }}>{last.sets.filter(done).map((l) => setText(l.weight, l.reps)).join(' · ')}</b>
                     </p>
                   )}
-                  <LineChart data={pts} unit={m.unit} ariaLabel={`${m.label} semanal de ${re.exercise.name}`} />
+                  <LineChart data={pts} unit={m.unit} ariaLabel={`${m.label} semanal de ${re.exercise.name}`}
+                    next={metric === 'peso' && nx ? { y: nx.weight, label: nx.when === 'Esta semana' ? 'esta sem.' : nx.when === 'Semana 1' ? 'sem. 1' : 'próxima', detail: `${nx.when}: ${nextScheme(nx)}` } : undefined} />
+                  {(gain || nx) && (
+                    <p className="small" style={{ margin: '2px 0 0' }}>
+                      {gain && <b className="ink" style={{ fontSize: '1.15rem' }}>{gain}</b>}
+                      {gain && nx && ' · '}
+                      {nx && <span className="next-tag">{nx.when}: <b>{kg(nx.weight)} kg · {nextScheme(nx)}</b>{nx.kind === 'deload' ? ' (descarga)' : nx.kind === 'taper' ? ' (afinar)' : ''}</span>}
+                    </p>
+                  )}
                   {swaps > 0 && <p className="type muted" style={{ margin: 0 }}>Reemplazado {swaps} {swaps === 1 ? 'vez' : 'veces'} (no cuenta en el gráfico)</p>}
                   {sess.length > 0 && (
                     <button className="btn ghost sm" onClick={() => setOpenTable(open ? null : re.id)} aria-expanded={open}>

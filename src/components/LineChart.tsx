@@ -22,7 +22,7 @@ function niceTicks(min: number, max: number, count = 4) {
  * Gráfico de línea de una serie. Se dibuja al ancho real del contenedor
  * (1 unidad = 1 px), así los textos de los ejes mantienen un tamaño legible en el celular.
  */
-export default function LineChart({ data, unit = '', height = 200, ariaLabel }: { data: Point[]; unit?: string; height?: number; ariaLabel: string }) {
+export default function LineChart({ data, unit = '', height = 200, ariaLabel, next }: { data: Point[]; unit?: string; height?: number; ariaLabel: string; next?: Omit<Point, 'x'> & { x?: string } }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(340);
   const [hover, setHover] = useState<number | null>(null);
@@ -36,29 +36,32 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel }: 
   }, []);
 
   if (!data.length) return <p className="muted small">Sin datos todavía.</p>;
+  // "Lo que viene" (objetivo del plan): un punto punteado después del último, que no se une al área.
+  const nx = next ? { ...next, x: next.x ?? 'next' } : null;
+  const n = data.length + (nx ? 1 : 0);
 
   const H = height, padL = 46, padR = 18, padT = 30, padB = 30;
-  const ys = data.map((d) => d.y);
+  const ys = [...data.map((d) => d.y), ...(nx ? [nx.y] : [])];
   const { ticks, lo, hi } = niceTicks(Math.min(...ys), Math.max(...ys));
   const min = lo === hi ? lo - 1 : lo, max = lo === hi ? hi + 1 : hi;
-  const x = (i: number) => (data.length === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (data.length - 1));
+  const x = (i: number) => (n === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (n - 1));
   const y = (v: number) => padT + (1 - (v - min) / (max - min)) * (H - padT - padB);
   const path = data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.y).toFixed(1)}`).join(' ');
   const area = `${path} L${x(data.length - 1)},${H - padB} L${x(0)},${H - padB} Z`;
   // Cuántas etiquetas del eje X entran sin pisarse (~64 px cada una)
   const maxLabels = Math.max(2, Math.floor((W - padL - padR) / 64));
-  const every = Math.ceil(data.length / maxLabels);
+  const every = Math.ceil(n / maxLabels);
   const last = data.length - 1;
 
   function move(e: React.PointerEvent<SVGSVGElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - r.left;
     let best = 0, bd = Infinity;
-    data.forEach((_, i) => { const d = Math.abs(x(i) - px); if (d < bd) { bd = d; best = i; } });
+    for (let i = 0; i < n; i++) { const d = Math.abs(x(i) - px); if (d < bd) { bd = d; best = i; } }
     setHover(best);
   }
 
-  const h = hover != null ? data[hover] : null;
+  const h = hover != null ? (hover === data.length && nx ? nx : data[hover]) : null;
   const lastLabel = `${fmtN(data[last].y)}${unit ? ` ${unit}` : ''}`;
   return (
     <div ref={wrap} style={{ position: 'relative', width: '100%' }}>
@@ -67,15 +70,19 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel }: 
         <g className="grid">{ticks.map((t) => <line key={t} x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} />)}</g>
         <g className="axis">
           {ticks.map((t) => <text key={t} x={padL - 8} y={y(t) + 4} textAnchor="end">{fmtN(t)}</text>)}
-          {data.map((d, i) => (i % every === 0 || i === last) && (i === last || last - i >= every) && (
-            <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 && data.length > 1 ? 'start' : i === last && data.length > 1 ? 'end' : 'middle'}>{d.label ?? d.x}</text>
+          {data.map((d, i) => (i % every === 0 || i === last) && (i === last || last - i >= every) && (!nx || x(n - 1) - x(i) >= 64) && (
+            <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 && n > 1 ? 'start' : i === last && !nx && data.length > 1 ? 'end' : 'middle'}>{d.label ?? d.x}</text>
           ))}
         </g>
         {data.length > 1 && <path className="area" d={area} />}
         <path className="series" d={path} />
         {hover != null && <line className="xhair" x1={x(hover)} x2={x(hover)} y1={padT - 8} y2={H - padB} />}
+        {nx && <line className="next-line" x1={x(last)} y1={y(data[last].y)} x2={x(n - 1)} y2={y(nx.y)} />}
         {data.map((d, i) => <circle key={i} className={`dot ${i === last ? 'last' : ''}`} cx={x(i)} cy={y(d.y)} r={hover === i ? 6.5 : 5} />)}
-        <text className="label" x={Math.min(x(last), W - padR)} y={y(data[last].y) - 12} textAnchor={data.length > 1 ? 'end' : 'middle'}>{lastLabel}</text>
+        {nx && <circle className="dot next" cx={x(n - 1)} cy={y(nx.y)} r={hover === n - 1 ? 7 : 6} />}
+        {nx && <text className="axis-next" x={x(n - 1)} y={H - 8} textAnchor="end">{nx.label}</text>}
+        {nx && <text className="label next" x={x(n - 1)} y={nx.y <= data[last].y ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}
+        <text className="label" x={nx ? x(last) + (last ? 4 : -4) : Math.min(x(last), W - padR)} y={y(data[last].y) - 12} textAnchor={nx ? (last ? 'end' : 'start') : data.length > 1 ? 'end' : 'middle'}>{lastLabel}</text>
         <rect className="hit" x={0} y={0} width={W} height={H} />
       </svg>
       {h && hover != null && (

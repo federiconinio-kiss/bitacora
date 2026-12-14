@@ -78,7 +78,7 @@ export default async function StudentHome() {
       </section>
 
       {plan && plan.checkinWeek && <CheckinForm routineId={routine.id} week={plan.checkinWeek} />}
-      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} />}
+      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} routine={routine} />}
 
       {pending.length > 0 && (
         <div className="postit" role="status">
