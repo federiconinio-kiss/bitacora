@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod/v4';
 import type { FullRoutine, Measurement } from '@/lib/types';
 import { DAYS } from '@/lib/utils';
+import { supersets } from '@/lib/superset';
 import { GUIDE_PLAN, GUIDE_PYRAMID } from './guide';
 import { modelOf } from '@/lib/plan/engine';
 import { AiError, parseWithClaude } from './claude';
@@ -135,12 +136,15 @@ export function describeRoutine(r: FullRoutine) {
     lines.push('');
     lines.push(`Día ${i + 1}: ${d.title}${d.day_of_week ? ` (${DAYS[d.day_of_week - 1]})` : ''}`);
     if (!d.exercises.length) lines.push('  (sin ejercicios)');
+    const groups = supersets(d.exercises);
     d.exercises.forEach((e, j) => {
+      const g = groups.get(e.id);
+      const ss = g ? ` | SUPERSERIE ${g.letter} (${g.members.map((m) => m.exercise.name).join(' + ')}): ${g.last ? 'la pausa va después de completar la vuelta' : 'sin pausa, sigue con el próximo de la superserie'}` : '';
       const load = e.target_weight != null ? `${e.target_weight} kg${e.target_source === 'student' ? ' (elegida por el alumno)' : ''}` : 'sin carga pautada (la elige el alumno)';
       const alts = e.alternatives.length ? ` | reemplazos posibles: ${e.alternatives.map((a) => a.name).join(', ')}` : '';
       const notes = e.notes ? ` | nota: ${e.notes}` : '';
       const prog = r.plan_level ? ` | progresa por: ${modelOf(r.plan_level as Level, e)}${e.progression ? ' (elegido por el profe)' : ' (automático)'}${e.increment != null ? `, salto ${e.increment} kg` : ''}` : '';
-      lines.push(`  ${j + 1}. ${e.exercise.name} [${e.exercise.muscle_group}, ${e.exercise.equipment || 'sin dato'}] — ${e.sets} series × ${e.rep_min}–${e.rep_max} reps, carga: ${load}, pausa: ${fmtRest(e.rest_seconds)}${prog}${alts}${notes}`);
+      lines.push(`  ${j + 1}. ${e.exercise.name} [${e.exercise.muscle_group}, ${e.exercise.equipment || 'sin dato'}] — ${e.sets} series × ${e.rep_min}–${e.rep_max} reps, carga: ${load}, pausa: ${g && !g.last ? 'ninguna (superserie)' : fmtRest(e.rest_seconds)}${prog}${alts}${notes}${ss}`);
     });
   });
   return lines.join('\n');

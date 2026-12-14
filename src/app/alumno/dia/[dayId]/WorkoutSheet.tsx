@@ -14,6 +14,7 @@ import { dropQueued, enqueue, flushQueue, isNetworkError, readQueue, setKey, typ
 import { SKIP_REASONS, dayProgress, finishSession, fmtDuration, startSession, writeActive } from '@/lib/workout';
 import { IconCheck, IconSwap } from '@/components/Icons';
 import { KIND_SHORT } from '@/lib/plan/view';
+import { exLabels, supersets, type SupersetInfo } from '@/lib/superset';
 import { dobleGoal, effortTip, feelAdvice, liveVerdict, targetText, type Level, type Model, type Target } from '@/lib/plan/engine';
 
 /** Objetivos de la semana del plan para este día (null = rutina sin plan o fuera de las semanas). */
@@ -77,6 +78,12 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2400); };
   const rexById = useMemo(() => new Map(day.exercises.map((e) => [e.id, e])), [day.exercises]);
+  const groups = useMemo(() => supersets(day.exercises), [day.exercises]);
+  const labels = useMemo(() => exLabels(day.exercises), [day.exercises]);
+  /** Serie que toca ahora dentro de una superserie (se resalta). */
+  const [nextUp, setNextUp] = useState<string | null>(null);
+  /** Vueltas de superserie que ya dispararon la pausa (para no repetirla al corregir un valor). */
+  const rested = useRef<Set<string>>(new Set());
   const isToday = date === todayISO();
   const active = !!session && !session.ended_at;
 
@@ -286,6 +293,41 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
     setRest({ endAt: Date.now() + secs * 1000, total: secs, label: `${rex.exercise.name}${n < rex.sets ? ` · serie ${n + 1} de ${rex.sets}` : ' · siguiente ejercicio'}` });
   }
 
+  const exName = (rex: Rex) => (chosen[rex.id] && chosen[rex.id] !== rex.exercise_id ? rex.alternatives.find((a) => a.id === chosen[rex.id])?.name : null) ?? rex.exercise.name;
+  const setDone = (rex: Rex, n: number) => {
+    const k = key(rex.id, n);
+    if (k in skips) return true;
+    const c = cells[k];
+    return num(c?.reps) != null && num(c?.weight) != null;
+  };
+
+  /** Superserie: la pausa arranca recién cuando la vuelta completa (todos los ejercicios con peso y reps). */
+  function supersetStep(g: SupersetInfo<Rex>, rex: Rex, n: number) {
+    if (!setDone(rex, n)) return;
+    const round = g.members.filter((m) => m.sets >= n);
+    if (round.every((m) => setDone(m, n))) {
+      setNextUp(null);
+      const tag = `${g.members[0].id}:${n}`;
+      if (rested.current.has(tag)) return;
+      rested.current.add(tag);
+      const last = g.members[g.members.length - 1];
+      const secs = last.rest_seconds ?? 90;
+      const rounds = Math.max(...g.members.map((m) => m.sets));
+      if (secs > 0) setRest({ endAt: Date.now() + secs * 1000, total: secs, label: `${n < rounds ? `vuelta ${n + 1}/${rounds}` : 'siguiente ejercicio'} · Superserie ${g.letter}` });
+      return;
+    }
+    const order = [...round.slice(round.indexOf(rex) + 1), ...round.slice(0, round.indexOf(rex))];
+    const nxt = order.find((m) => !setDone(m, n));
+    if (!nxt) return;
+    const k = key(nxt.id, n);
+    setNextUp(k);
+    flash(`Sin pausa: ahora ${exName(nxt)} · serie ${n}`);
+    setTimeout(() => {
+      if (document.activeElement instanceof HTMLInputElement) return; // ya está escribiendo en otro casillero
+      document.getElementById(`set-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  }
+
   /** Guarda una operación (con la cola sin señal). Devuelve true si quedó guardada o encolada. */
   async function persist(op: PendingOp, k: string, sig: string) {
     const offline = !navigator.onLine;
@@ -338,7 +380,9 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
     const op: PendingOp = reps == null && weight == null
       ? { k: setKey(rex.id, date, n), type: 'delete', routine_exercise_id: rex.id, performed_on: date, set_number: n }
       : { k: setKey(rex.id, date, n), type: 'upsert', row };
-    if (repsChanged) startRest(rex, n);
+    const g = groups.get(rex.id);
+    if (g) supersetStep(g, rex, n);
+    else if (repsChanged) startRest(rex, n);
     const ok = await persist(op, k, sig);
     if (ok && state !== 'offline' && navigator.onLine && reps != null && reps >= rex.rep_max) checkProgression(rex);
   }
@@ -430,7 +474,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
         </div>
       )}
 
-      {day.exercises.map((rex, idx) => {
+      {day.exercises.map((rex) => {
         const exId = chosen[rex.id] ?? rex.exercise_id;
         const isSwap = exId !== rex.exercise_id;
         const ex: Exercise = isSwap ? rex.alternatives.find((a) => a.id === exId) ?? rex.exercise : rex.exercise;
@@ -444,11 +488,13 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
           return !(k in skips) && !(num(c?.reps) != null && num(c?.weight) != null);
         });
         const allSkipped = Array.from({ length: rex.sets }, (_, i) => key(rex.id, i + 1)).every((k) => k in skips);
-        return (
-          <section key={rex.id} className={`sheet ex-card ${allSkipped ? 'skipped-ex' : ''}`}>
+        const g = groups.get(rex.id);
+        const groupRest = g ? g.members[g.members.length - 1].rest_seconds ?? 90 : 0;
+        const card = (
+          <section key={rex.id} className={`sheet ex-card ${allSkipped ? 'skipped-ex' : ''} ${g ? 'ss-card' : ''}`}>
             <span className="punch" style={{ top: 24 }} />
             <div className="ex-head">
-              <span className="ex-num">{idx + 1}.</span>
+              <span className="ex-num">{labels.get(rex.id)}</span>
               <div className="grow">
                 <div className="ex-title">{ex.name}</div>
                 {isSwap && <div className="type" style={{ color: 'var(--amber)' }}>en lugar de {rex.exercise.name}</div>}
@@ -459,9 +505,13 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                     <span>carga <b className="mark">{fmtKg(shownTarget)}</b>{rex.target_source === 'student' || choosing ? ' (tuya)' : ''}</span>
                   )}
                   {!isSwap && shownTarget == null && <span>carga <b>la elegís vos</b></span>}
-                  <button type="button" className="rest-chip" onClick={() => setRest({ endAt: Date.now() + (rex.rest_seconds ?? 90) * 1000, total: rex.rest_seconds ?? 90, label: rex.exercise.name })} aria-label="Iniciar descanso">
-                    ⏱ pausa <b>{(rex.rest_seconds ?? 90) >= 60 ? `${+((rex.rest_seconds ?? 90) / 60).toFixed(1)}′` : `${rex.rest_seconds}″`}</b>
-                  </button>
+                  {g && !g.last ? (
+                    <span className="rest-chip off">⏱ sin pausa ↓</span>
+                  ) : (
+                    <button type="button" className="rest-chip" onClick={() => { const secs = g ? groupRest : rex.rest_seconds ?? 90; setRest({ endAt: Date.now() + secs * 1000, total: secs, label: g ? `Superserie ${g.letter}` : rex.exercise.name }); }} aria-label="Iniciar descanso">
+                      ⏱ pausa <b>{fmtRest(g ? groupRest : rex.rest_seconds ?? 90)}</b>
+                    </button>
+                  )}
                 </div>
               </div>
               <VideoButton exercise={ex} />
@@ -548,7 +598,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                   const top = !plan?.items[rex.id] && r != null && r >= rex.rep_max;
                   const doneSet = r != null && num(c.weight) != null;
                   return (
-                    <tr key={n} className={r != null ? 'done' : ''}>
+                    <tr key={n} id={`set-${k}`} className={`${r != null ? 'done' : ''} ${nextUp === k && !doneSet ? 'next-up' : ''}`}>
                       <td className="n">{n}</td>
                       <td>
                         <input className="cell-in" inputMode="decimal" enterKeyHint="next" aria-label={`Peso serie ${n}`}
@@ -584,6 +634,20 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
               )}
             </div>
           </section>
+        );
+        if (!g) return card;
+        const rounds = Math.max(...g.members.map((m) => m.sets));
+        return (
+          <div key={rex.id} className="ss-wrap">
+            {g.first && (
+              <div className="ss-banner">
+                <span><b>Superserie {g.letter}</b> · {rounds} vueltas</span>
+                <span className="small">Hacé 1 serie de {g.members.map((m) => exName(m)).join(', 1 de ')} sin pausa. Cuando cargás peso y reps de todos, arranca la pausa{groupRest > 0 ? ` (${fmtRest(groupRest)})` : ''}.</span>
+              </div>
+            )}
+            {card}
+            {!g.last && <div className="ss-join" aria-hidden="true">↓ sin pausa</div>}
+          </div>
         );
       })}
 
@@ -692,6 +756,8 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
     </>
   );
 }
+
+const fmtRest = (s: number) => (s >= 60 ? `${+(s / 60).toFixed(1)}′` : `${s}″`);
 
 function PendingList({ progress }: { progress: Progress }) {
   return (

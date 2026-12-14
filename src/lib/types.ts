@@ -68,6 +68,8 @@ export interface RoutineExercise {
   progression?: 'lineal' | 'ola' | 'doble' | 'bloque' | 'manual' | null;
   /** Salto de peso (null = automático). */
   increment?: number | null;
+  /** Superserie: ejercicios seguidos del mismo día con el mismo número se hacen alternados (null = suelto). */
+  superset?: number | null;
 }
 
 export interface Alternative {

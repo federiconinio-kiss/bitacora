@@ -7,6 +7,16 @@ import autoTable from 'jspdf-autotable';
 import type { FullRoutine, Measurement, SetLog, WeekTarget, WorkoutSession } from './types';
 import { LEVEL_LABEL, PHASE_LABEL, computePhases, fmtW, modelOf, simulate, type Level, type Target } from './plan/engine';
 import { KIND_SHORT } from './plan/view';
+import { exLabels, supersets } from './superset';
+
+type PDay = FullRoutine['days'][number];
+const labels = (d: PDay) => exLabels(d.exercises);
+/** "Superserie A (con X)" debajo del nombre para que se entienda en papel. */
+const ssNote = (d: PDay, e: PDay['exercises'][number]) => {
+  const g = supersets(d.exercises).get(e.id);
+  if (!g) return '';
+  return `\nSuperserie ${g.letter}: ${g.last ? 'pausa al terminar la vuelta' : `sin pausa, sigue con ${g.members[g.index + 1].exercise.name}`}`;
+};
 
 const INK: [number, number, number] = [31, 61, 122];
 const GRAY: [number, number, number] = [110, 106, 98];
@@ -92,15 +102,15 @@ export function routinePdf({ routine: r, studentName, planTargets = [], checkins
       ...tableStyle,
       startY: y + 2,
       head: [['#', 'Ejercicio', 'Series × reps', level ? 'Carga sem. 1' : 'Carga', 'Pausa', 'Indicaciones / reemplazos']],
-      body: d.exercises.map((e, i) => [
-        String(i + 1),
-        clean(`${e.exercise.name}\n${e.exercise.muscle_group} · ${e.exercise.equipment}`),
+      body: d.exercises.map((e) => [
+        labels(d).get(e.id) ?? '',
+        clean(`${e.exercise.name}\n${e.exercise.muscle_group} · ${e.exercise.equipment}${ssNote(d, e)}`),
         `${e.sets} × ${e.rep_min}${e.rep_max !== e.rep_min ? `–${e.rep_max}` : ''}`,
         e.target_weight == null ? 'a elegir' : `${fmtW(e.target_weight)} kg`,
-        e.rest_seconds ? `${e.rest_seconds >= 60 ? `${+(e.rest_seconds / 60).toFixed(1)} min` : `${e.rest_seconds} s`}` : '—',
+        supersets(d.exercises).get(e.id)?.last === false ? 'sin pausa' : e.rest_seconds ? `${e.rest_seconds >= 60 ? `${+(e.rest_seconds / 60).toFixed(1)} min` : `${e.rest_seconds} s`}` : '—',
         clean([e.notes, e.alternatives.length ? `Si está ocupado: ${e.alternatives.map((a) => a.name).join(', ')}` : '', level ? `Progresa: ${modelOf(level, e) === 'manual' ? 'manual' : modelOf(level, e)}` : ''].filter(Boolean).join('\n')),
       ]),
-      columnStyles: { 0: { cellWidth: 7, halign: 'center' }, 1: { cellWidth: 52 }, 2: { cellWidth: 24 }, 3: { cellWidth: 22 }, 4: { cellWidth: 16 } },
+      columnStyles: { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 52 }, 2: { cellWidth: 24 }, 3: { cellWidth: 22 }, 4: { cellWidth: 16 } },
     });
     y = lastY(doc) + 9;
   }

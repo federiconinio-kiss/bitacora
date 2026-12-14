@@ -18,6 +18,7 @@ import { notify } from '@/lib/notify';
 import { PlanPanel, RexPlan } from './PlanBuilder';
 import { resyncPlan, setRoutineGoal } from '@/app/plan-actions';
 import PdfButton from '@/components/PdfButton';
+import { HEAVY_RE, SUPERSET_MAX, exLabels, normalizeSupersets, supersets } from '@/lib/superset';
 
 type Day = FullRoutine['days'][number];
 type Rex = Day['exercises'][number];
@@ -178,17 +179,79 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
     if (!confirm(`¿Quitar ${rex.exercise.name}? Se borra también su registro de series.`)) return;
     const { error } = await sb.from('routine_exercises').delete().eq('id', rex.id);
     if (fail(error)) return;
-    patchDay(dayId, (d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== rex.id) }));
+    const day = r.days.find((d) => d.id === dayId)!;
+    await saveGroups(dayId, day.exercises.filter((e) => e.id !== rex.id));
   }
 
+  /** Guarda la lista del día con las superseries ordenadas (solo escribe lo que cambió). */
+  async function saveGroups(dayId: string, list: Rex[]) {
+    const day = r.days.find((d) => d.id === dayId)!;
+    const next = normalizeSupersets(list);
+    patchDay(dayId, (d) => ({ ...d, exercises: next }));
+    const before = new Map(day.exercises.map((e) => [e.id, e.superset ?? null]));
+    const changed = next.filter((e) => before.get(e.id) !== (e.superset ?? null));
+    const res = await Promise.all(changed.map((e) => sb.from('routine_exercises').update({ superset: e.superset ?? null }).eq('id', e.id)));
+    fail(res.find((x) => x.error)?.error ?? null);
+  }
+
+  /** Une el ejercicio i con el siguiente en una superserie (o suma uno al grupo). */
+  async function joinNext(dayId: string, i: number) {
+    const day = r.days.find((d) => d.id === dayId)!;
+    const list = day.exercises;
+    const a = list[i], b = list[i + 1];
+    if (!a || !b) return;
+    const groups = supersets(list);
+    const size = (groups.get(a.id)?.members.length ?? 1) + (groups.get(b.id)?.members.length ?? 1);
+    if (size > SUPERSET_MAX) return setErr(`Una superserie puede tener hasta ${SUPERSET_MAX} ejercicios.`);
+    const val = a.superset ?? b.superset ?? Math.max(0, ...list.map((e) => e.superset ?? 0)) + 1;
+    const old = b.superset;
+    await saveGroups(dayId, list.map((e, k) => (k === i || k === i + 1 || (old != null && e.superset === old && k > i) ? { ...e, superset: val } : e)));
+    ok('Superserie armada');
+  }
+
+  /** Corta la superserie entre el ejercicio i y el siguiente. */
+  async function splitAfter(dayId: string, i: number) {
+    const day = r.days.find((d) => d.id === dayId)!;
+    const list = day.exercises;
+    const v = list[i]?.superset;
+    if (v == null) return;
+    const fresh = Math.max(0, ...list.map((e) => e.superset ?? 0)) + 1;
+    let after = false;
+    await saveGroups(dayId, list.map((e, k) => {
+      if (k > i && e.superset === v && (k === i + 1 || after)) { after = true; return { ...e, superset: fresh }; }
+      if (k > i) after = false;
+      return e;
+    }));
+    ok('Superserie separada');
+  }
+
+  /** Sube o baja un ejercicio. Una superserie se mueve entera y un ejercicio suelto salta el grupo completo. */
   async function moveRex(dayId: string, i: number, dir: -1 | 1) {
     const day = r.days.find((d) => d.id === dayId)!;
-    const list = [...day.exercises];
-    const j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    patchDay(dayId, (d) => ({ ...d, exercises: list.map((e, k) => ({ ...e, position: k })) }));
-    await Promise.all(list.map((e, k) => sb.from('routine_exercises').update({ position: k }).eq('id', e.id)));
+    const list = day.exercises;
+    const groups = supersets(list);
+    const g = groups.get(list[i].id);
+    let next: Rex[];
+    if (g && !(dir === -1 ? g.first : g.last)) {
+      next = [...list];
+      [next[i], next[i + dir]] = [next[i + dir], next[i]];
+    } else {
+      const start = g ? i - g.index : i;
+      const end = g ? start + g.members.length - 1 : i;
+      const nb = dir === -1 ? start - 1 : end + 1;
+      if (nb < 0 || nb >= list.length) return;
+      const ng = groups.get(list[nb].id);
+      const nStart = ng ? nb - ng.index : nb;
+      const nEnd = ng ? nStart + ng.members.length - 1 : nb;
+      const block = list.slice(start, end + 1);
+      const other = list.slice(nStart, nEnd + 1);
+      next = dir === -1
+        ? [...list.slice(0, nStart), ...block, ...other, ...list.slice(end + 1)]
+        : [...list.slice(0, start), ...other, ...block, ...list.slice(nEnd + 1)];
+    }
+    next = next.map((e, k) => ({ ...e, position: k }));
+    patchDay(dayId, (d) => ({ ...d, exercises: next }));
+    await Promise.all(next.map((e, k) => sb.from('routine_exercises').update({ position: k }).eq('id', e.id)));
   }
 
   function onPicked(ex: Exercise) {
@@ -278,10 +341,18 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
           </div>
 
           <div className="stack" style={{ marginTop: 14 }}>
-            {d.exercises.map((e, ei) => (
-              <div key={e.id} style={{ borderTop: '1.5px solid var(--graphite)', paddingTop: 10 }}>
+            {(() => { const groups = supersets(d.exercises); const labels = exLabels(d.exercises); return d.exercises.map((e, ei) => { const g = groups.get(e.id); const nextEx = d.exercises[ei + 1]; const linked = !!g && !g.last; return (
+              <div key={e.id} className={g ? `ss-b ${g.first ? 'ss-first' : ''} ${g.last ? 'ss-last' : ''}` : ''} style={g && !g.first ? { paddingTop: 10 } : { borderTop: '1.5px solid var(--graphite)', paddingTop: 10 }}>
+                {g?.first && (
+                  <div className="ss-head">
+                    <b>Superserie {g.letter}</b> · {g.members.length} ejercicios alternados: 1 serie de cada uno y recién ahí la pausa.
+                    {g.members.some((m) => HEAVY_RE.test(m.exercise.name)) && (
+                      <p className="small" style={{ margin: '4px 0 0', color: 'var(--amber)' }}>Ojo: con básicos pesados de piernas (sentadilla, peso muerto, zancadas) el cansancio suele bajar la calidad de las series. Rinden mejor en accesorios o en músculos opuestos (ej. bíceps + tríceps).</p>
+                    )}
+                  </div>
+                )}
                 <div className="row wrap" style={{ gap: 8 }}>
-                  <span className="ex-num">{ei + 1}.</span>
+                  <span className="ex-num">{labels.get(e.id)}</span>
                   <div className="grow" style={{ minWidth: 160 }}>
                     <div className="ex-title" style={{ fontSize: '1.5rem' }}>{e.exercise.name}</div>
                     <span className="type">{e.exercise.muscle_group} · {e.exercise.equipment}</span>
@@ -298,7 +369,11 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
                   <NumField label="Reps máx" value={e.rep_max} onSave={(v) => v && saveRex(d.id, e, { rep_max: Math.round(v) })} />
                   <NumField label={r.plan_level ? 'Carga sem 1' : 'Carga (kg)'} value={e.target_weight} allowEmpty placeholder="a elegir"
                     onSave={(v) => saveRex(d.id, e, { target_weight: v, target_source: 'trainer', target_set_on: null })} />
-                  <NumField label="Pausa (seg)" value={e.rest_seconds} allowEmpty onSave={(v) => saveRex(d.id, e, { rest_seconds: v == null ? null : Math.round(v) })} />
+                  {linked ? (
+                    <div className="field"><label>Pausa</label><span className="small muted" style={{ paddingTop: 8 }}>sin pausa → sigue con {nextEx?.exercise.name}</span></div>
+                  ) : (
+                    <NumField label={g ? 'Pausa tras la vuelta (seg)' : 'Pausa (seg)'} value={e.rest_seconds} allowEmpty onSave={(v) => saveRex(d.id, e, { rest_seconds: v == null ? null : Math.round(v) })} />
+                  )}
                 </div>
                 {e.target_weight == null ? (
                   <p className="type" style={{ margin: '4px 0 0', color: 'var(--amber)' }}>Sin carga: el alumno la define en su primera sesión.</p>
@@ -320,8 +395,17 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
                     <button className="btn sm" onClick={() => setPicker({ kind: 'alt', dayId: d.id, rex: e })}><IconPlus size={16} /> opción</button>
                   </div>
                 </div>
+                {nextEx && (
+                  <div className="ss-link">
+                    {linked ? (
+                      <button className="btn ghost sm" onClick={() => splitAfter(d.id, ei)}>✂ Separar de {nextEx.exercise.name}</button>
+                    ) : (groups.get(e.id)?.members.length ?? 1) + (groups.get(nextEx.id)?.members.length ?? 1) <= SUPERSET_MAX ? (
+                      <button className="btn ghost sm" onClick={() => joinNext(d.id, ei)}>🔗 Superserie con {nextEx.exercise.name}</button>
+                    ) : null}
+                  </div>
+                )}
               </div>
-            ))}
+            ); }); })()}
             <button className="btn" style={{ borderStyle: 'dashed', boxShadow: 'none' }} onClick={() => setPicker({ kind: 'add', dayId: d.id })}>
               <IconPlus /> Agregar ejercicio
             </button>

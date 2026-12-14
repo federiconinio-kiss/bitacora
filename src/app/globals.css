@@ -524,3 +524,16 @@ button.plan-wk { border: 0; padding: 0; cursor: pointer; font: 700 .72rem var(--
 .wk-fold > summary::-webkit-details-marker { display: none; }
 .wk-fold-line .wk-title { font-size: 1.15rem; font-weight: 400; }
 .wk-fold[open] .wk-fold-line .linkish { display: none; }
+
+/* ---------- Superseries ---------- */
+.ss-b { border-left: 4px solid var(--ink-soft); padding-left: 10px; margin-left: -4px; }
+.ss-b:not(.ss-first) { margin-top: -10px; }
+.ss-head { font-family: var(--f-type); font-size: .9rem; color: var(--ink); background: rgba(77, 103, 163, .08); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.ss-link { display: flex; justify-content: center; margin-top: 6px; }
+.ss-wrap { display: flex; flex-direction: column; }
+.ss-banner { display: flex; flex-direction: column; gap: 2px; font-family: var(--f-type); color: var(--ink); background: rgba(77, 103, 163, .1); border: 1.5px solid var(--ink-soft); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.ss-banner .small { font-family: var(--f-body); color: var(--graphite); }
+.ss-card { border-left: 5px solid var(--ink-soft); }
+.ss-join { align-self: center; font-family: var(--f-type); font-size: .85rem; color: var(--ink); padding: 4px 10px; margin: 4px 0; border-left: 2px dashed var(--ink-soft); }
+.rest-chip.off { cursor: default; border-style: solid; color: var(--ink); }
+.sets tr.next-up td { background: var(--highlight); }

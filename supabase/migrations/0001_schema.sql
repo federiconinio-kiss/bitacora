@@ -1080,3 +1080,5 @@ begin
   return new;
 end $$;
 alter table public.routines add column if not exists plan_synced_at timestamptz;
+-- Superseries: ejercicios seguidos del mismo día con el mismo número se hacen alternados (hasta 3).
+alter table public.routine_exercises add column if not exists superset smallint;
