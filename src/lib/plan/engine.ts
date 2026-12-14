@@ -109,7 +109,7 @@ export const modelOf = (level: Level, r: Pick<RexCfg, 'progression' | 'exercise'
 export const incrementOf = (level: Level, r: Pick<RexCfg, 'progression' | 'increment' | 'exercise'>) =>
   Number(r.increment ?? autoIncrement(modelOf(level, r), r.exercise));
 /** Cuánto arranca más arriba la ola siguiente: la mitad del salto (con mancuernas, el salto entero). */
-const waveInc = (e: ExInfo, inc: number) => (e.equipment === 'Mancuernas' ? inc : Math.max(2.5, inc / 2));
+const waveInc = (e: ExInfo, inc: number) => (e.equipment === 'Mancuernas' ? inc : Math.min(inc, Math.max(2.5, inc / 2)));
 
 /**
  * Rol de un básico de avanzado según su rango de reps: singles = técnica, hasta 6 = fuerza, más = hipertrofia.
