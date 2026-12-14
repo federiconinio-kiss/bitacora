@@ -5,6 +5,11 @@ import type { Measurement, ProgressionRequest, SetLog } from '@/lib/types';
 import { DAYS, daysBetween, fmtDate, fmtKg, isoWeekday, todayISO, weekStart } from '@/lib/utils';
 import ApprovedCelebration from './ApprovedCelebration';
 import PushToggle from '@/components/PushToggle';
+import { loadPlan, planWeekOf } from '@/lib/plan/load';
+import { targetText } from '@/lib/plan/engine';
+import PlanCard from './PlanCard';
+import CheckinForm from './CheckinForm';
+import PdfButton from '@/components/PdfButton';
 
 export default async function StudentHome() {
   const { sb, me } = await requireUser('student');
@@ -17,6 +22,13 @@ export default async function StudentHome() {
     sb.from('measurements').select('*').eq('student_id', me.id).order('measured_on', { ascending: false }).limit(1),
     sb.from('set_logs').select('routine_exercise_id,performed_on').eq('student_id', me.id).gte('performed_on', monday),
   ]);
+  const plan = routine ? await loadPlan(sb, routine) : null;
+  const weekTargets = plan && plan.current >= 1 ? plan.forWeek(plan.current) : {};
+  let doneWeeks: number[] = [];
+  if (plan) {
+    const { data: pl } = await sb.from('set_logs').select('performed_on').eq('student_id', me.id).gte('performed_on', plan.start).limit(5000);
+    doneWeeks = [...new Set((pl ?? []).map((x) => planWeekOf(plan, x.performed_on as string)))];
+  }
   const requests = (reqs ?? []) as ProgressionRequest[];
   const lastMeas = (meas?.[0] as Measurement | undefined) ?? null;
   const logs = (weekLogs ?? []) as Pick<SetLog, 'routine_exercise_id' | 'performed_on'>[];
@@ -60,7 +72,13 @@ export default async function StudentHome() {
         <h2 className="h-hand" style={{ margin: '6px 0' }}>Objetivo</h2>
         <p className="ink" style={{ fontSize: '1.6rem', margin: 0, whiteSpace: 'pre-line', lineHeight: 1.2 }}>{routine.goal || '—'}</p>
         {routine.notes && <p style={{ whiteSpace: 'pre-line', marginBottom: 0 }}>{routine.notes}</p>}
+        <div style={{ marginTop: 10 }}>
+          <PdfButton kind="routine" label="Descargar rutina (PDF)" data={{ routine, studentName: me.full_name || me.email, planTargets: plan?.targets ?? [], checkins: plan?.checkins.map((c) => ({ week: c.week, answers: c.answers })) ?? [] }} />
+        </div>
       </section>
+
+      {plan && plan.checkinWeek && <CheckinForm routineId={routine.id} week={plan.checkinWeek} />}
+      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} />}
 
       {pending.length > 0 && (
         <div className="postit" role="status">
@@ -90,7 +108,10 @@ export default async function StudentHome() {
                 <ol style={{ margin: '8px 0 0', paddingLeft: 22 }}>
                   {d.exercises.map((e) => (
                     <li key={e.id} style={{ lineHeight: '32px' }}>
-                      {e.exercise.name} <span className="type" style={{ whiteSpace: 'nowrap' }}>{e.sets}×{e.rep_min}–{e.rep_max}{e.target_weight != null ? ` · ${fmtKg(e.target_weight)}` : ' · carga a elegir'}</span>
+                      {e.exercise.name}{' '}
+                      <span className="type" style={{ whiteSpace: 'nowrap' }}>
+                        {weekTargets[e.id] ? targetText(weekTargets[e.id].t) : `${e.sets}×${e.rep_min}–${e.rep_max}${e.target_weight != null ? ` · ${fmtKg(e.target_weight)}` : ' · carga a elegir'}`}
+                      </span>
                     </li>
                   ))}
                 </ol>

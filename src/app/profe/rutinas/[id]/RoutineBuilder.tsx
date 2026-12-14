@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Exercise, FullRoutine } from '@/lib/types';
@@ -8,13 +8,16 @@ import { DAYS, fmtDate, num } from '@/lib/utils';
 import ExercisePicker from '@/components/ExercisePicker';
 import VideoButton from '@/components/VideoButton';
 import { IconBack, IconDown, IconPlus, IconSwap, IconTrash, IconUp, IconX } from '@/components/Icons';
-import type { Profile, RoutineReview, TrainingInfo } from '@/lib/types';
+import type { Level, Profile, RoutineReview, TrainingInfo } from '@/lib/types';
 import AiReview from './AiReview';
 import TemplatePicker from './TemplatePicker';
 import { applyTemplate as loadTemplate } from '@/lib/applyTemplate';
 import { confirmAndDeleteRoutine } from '@/lib/routineOps';
 import type { RoutineTemplate } from '@/lib/templates';
 import { notify } from '@/lib/notify';
+import { PlanPanel, RexPlan } from './PlanBuilder';
+import { resyncPlan } from '@/app/plan-actions';
+import PdfButton from '@/components/PdfButton';
 
 type Day = FullRoutine['days'][number];
 type Rex = Day['exercises'][number];
@@ -42,6 +45,13 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
   const [tplOpen, setTplOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
 
+  const syncT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Con el plan activo, recalcula los objetivos semanales un rato después del último cambio. */
+  const resync = () => {
+    if (!r.plan_level) return;
+    if (syncT.current) clearTimeout(syncT.current);
+    syncT.current = setTimeout(() => { resyncPlan(r.id).then((x) => { if (!x.ok) setErr('No se pudo recalcular el plan: ' + x.error); }); }, 1200);
+  };
   const ok = (m = 'Guardado') => { setStatus(m); setErr(null); setTimeout(() => setStatus(null), 1600); };
   const fail = (e: { message: string } | null) => { if (e) { setErr(e.message); return true; } return false; };
   const patchDay = (dayId: string, fn: (d: Day) => Day) => setR((x) => ({ ...x, days: x.days.map((d) => (d.id === dayId ? fn(d) : d)) }));
@@ -50,7 +60,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
   async function saveRoutine(fields: Partial<FullRoutine>) {
     setR((x) => ({ ...x, ...fields }));
     const { error } = await sb.from('routines').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', r.id);
-    if (!fail(error)) ok();
+    if (!fail(error)) { ok(); if ('start_date' in fields) resync(); }
   }
 
   async function publish(p: boolean) {
@@ -132,6 +142,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
     if (fail(error)) return;
     patchDay(dayId, (d) => ({ ...d, exercises: [...d.exercises, { ...data, exercise: ex, alternatives: [] }] }));
     ok('Ejercicio agregado');
+    resync();
   }
 
   async function replaceExercise(dayId: string, rex: Rex, ex: Exercise) {
@@ -139,6 +150,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
     if (fail(error)) return;
     patchRex(dayId, rex.id, (e) => ({ ...e, exercise_id: ex.id, exercise: ex, alternatives: e.alternatives.filter((a) => a.id !== ex.id) }));
     ok('Ejercicio cambiado');
+    resync();
   }
 
   async function addAlternative(dayId: string, rex: Rex, ex: Exercise) {
@@ -159,7 +171,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
     if (next.rep_max < next.rep_min) return setErr('El tope del rango no puede ser menor al piso.');
     patchRex(dayId, rex.id, () => next);
     const { error } = await sb.from('routine_exercises').update(fields).eq('id', rex.id);
-    if (!fail(error)) ok();
+    if (!fail(error)) { ok(); if (['sets', 'rep_min', 'rep_max', 'target_weight', 'progression', 'increment'].some((k) => k in fields)) resync(); }
   }
 
   async function removeRex(dayId: string, rex: Rex) {
@@ -196,6 +208,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
           <h1 className="h-hand">{r.name}</h1>
         </div>
         <span className="type" aria-live="polite">{status}</span>
+        <PdfButton kind="routine" label="PDF" data={{ routine: r, studentName: student.full_name || student.email }} />
         {r.published ? (
           <>
             <span className="stamp green">Publicada</span>
@@ -227,6 +240,8 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
           </div>
         </div>
       </section>
+
+      <PlanPanel r={r} suggested={(trainingInfo?.level as Level | undefined) ?? null} onChange={(f) => setR((x) => ({ ...x, ...f }))} />
 
       {r.days.length === 0 && (
         <div className="sheet plain stack">
@@ -281,7 +296,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
                   <NumField label="Series" value={e.sets} onSave={(v) => v && saveRex(d.id, e, { sets: Math.max(1, Math.min(12, Math.round(v))) })} />
                   <NumField label="Reps mín" value={e.rep_min} onSave={(v) => v && saveRex(d.id, e, { rep_min: Math.round(v) })} />
                   <NumField label="Reps máx" value={e.rep_max} onSave={(v) => v && saveRex(d.id, e, { rep_max: Math.round(v) })} />
-                  <NumField label="Carga (kg)" value={e.target_weight} allowEmpty placeholder="a elegir"
+                  <NumField label={r.plan_level ? 'Carga sem 1' : 'Carga (kg)'} value={e.target_weight} allowEmpty placeholder="a elegir"
                     onSave={(v) => saveRex(d.id, e, { target_weight: v, target_source: 'trainer', target_set_on: null })} />
                   <NumField label="Pausa (seg)" value={e.rest_seconds} allowEmpty onSave={(v) => saveRex(d.id, e, { rest_seconds: v == null ? null : Math.round(v) })} />
                 </div>
@@ -290,6 +305,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
                 ) : e.target_source === 'student' ? (
                   <p className="type" style={{ margin: '4px 0 0', color: 'var(--amber)' }}>Carga inicial elegida por el alumno{e.target_set_on ? ` el ${fmtDate(e.target_set_on)}` : ''}. Si la cambiás, queda la tuya.</p>
                 ) : null}
+                {r.plan_level && <RexPlan level={r.plan_level} rex={e} weeks={r.plan_weeks ?? 12} onSave={(f) => saveRex(d.id, e, f)} />}
                 <input className="input" style={{ fontSize: '1.25rem', marginTop: 6 }} placeholder="Nota técnica para el alumno (opcional)" defaultValue={e.notes}
                   onBlur={(ev) => ev.target.value !== e.notes && saveRex(d.id, e, { notes: ev.target.value })} />
                 <div className="swap">

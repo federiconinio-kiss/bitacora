@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { DietCheckin, DietPlan, FoodLog, FullRoutine, Measurement, Profile, SetLog, TrainingInfo, WorkoutSession } from '@/lib/types';
 import NutritionHistory from './NutritionHistory';
+import PlanTracker, { type PlanData } from './PlanTracker';
 import { GOALS } from '@/lib/nutrition';
 import { planTarget } from '@/lib/diet';
 import TrainingInfoForm, { levelLabel } from '@/components/LevelPicker';
@@ -12,14 +13,17 @@ import { daysBetween, fmtDate, initials, num, todayISO } from '@/lib/utils';
 import { confirmAndDeleteRoutine, duplicateRoutine } from '@/lib/routineOps';
 import { MeasurementsHistory, TrainingHistory } from '@/components/History';
 import DailyLog from '@/components/DailyLog';
+import PdfButton from '@/components/PdfButton';
 import { IconBack } from '@/components/Icons';
 import { deleteStudent, sendAccessEmail, setStudentActive, setTempPassword } from '../../actions';
 
-type Tab = 'rutinas' | 'historial' | 'nutricion' | 'datos';
+type Tab = 'seguimiento' | 'rutinas' | 'historial' | 'nutricion' | 'datos';
 
-export default function StudentDetail({ student, routines, logs, measurements, initialTab, trainingInfo, diets, foodLogs, checkins, sessions, exerciseNames }: {
+export default function StudentDetail({ student, routines, logs, measurements, initialTab, trainingInfo, diets, foodLogs, checkins, sessions, exerciseNames, plan = null }: {
   student: Profile; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; initialTab: Tab; trainingInfo: TrainingInfo | null; diets: DietPlan[]; foodLogs: FoodLog[]; checkins: DietCheckin[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>;
+  plan?: PlanData | null;
 }) {
+  const planRoutine = plan ? routines.find((r) => r.id === plan.routineId) ?? null : null;
   const [level, setLevel] = useState(trainingInfo?.level ?? null);
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -116,13 +120,15 @@ export default function StudentDetail({ student, routines, logs, measurements, i
       </div>
 
       <div className="chips" role="tablist">
-        {(['rutinas', 'historial', 'nutricion', 'datos'] as Tab[]).map((t) => (
+        {((planRoutine ? ['seguimiento'] : []).concat(['rutinas', 'historial', 'nutricion', 'datos']) as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t === 'rutinas' ? 'Rutinas' : t === 'historial' ? 'Historial y medidas' : t === 'nutricion' ? 'Nutrición' : 'Datos y acceso'}
+            {t === 'seguimiento' ? 'Seguimiento semanal' : t === 'rutinas' ? 'Rutinas' : t === 'historial' ? 'Historial y medidas' : t === 'nutricion' ? 'Nutrición' : 'Datos y acceso'}
           </button>
         ))}
       </div>
       {msg && <p className={`notice ${msg.ok ? 'green' : 'red'}`}>{msg.text}</p>}
+
+      {tab === 'seguimiento' && plan && planRoutine && <PlanTracker plan={plan} routine={planRoutine} logs={logs} />}
 
       {tab === 'rutinas' && (
         <div className="stack">
@@ -143,6 +149,7 @@ export default function StudentDetail({ student, routines, logs, measurements, i
                 <div className="row wrap" style={{ marginTop: 12 }}>
                   <Link className="btn sm primary" href={`/profe/rutinas/${r.id}`}>Editar</Link>
                   <button className="btn sm" disabled={busy} onClick={() => duplicate(r)}>Duplicar</button>
+                  <PdfButton kind="routine" label="PDF" data={{ routine: r, studentName: student.full_name || student.email, planTargets: plan && plan.routineId === r.id ? plan.targets : [], checkins: plan && plan.routineId === r.id ? plan.checkins.map((c) => ({ week: c.week, answers: c.answers })) : [] }} />
                   <button className="btn sm ghost" style={{ color: 'var(--red)' }} disabled={busy} onClick={() => removeRoutine(r)}>Borrar</button>
                 </div>
               </article>
@@ -188,7 +195,7 @@ export default function StudentDetail({ student, routines, logs, measurements, i
         </div>
       )}
 
-      {tab === 'historial' && <TrainerHistory routines={routines} logs={logs} measurements={measurements} sessions={sessions} exerciseNames={exerciseNames} />}
+      {tab === 'historial' && <TrainerHistory studentName={student.full_name || student.email} routines={routines} logs={logs} measurements={measurements} sessions={sessions} exerciseNames={exerciseNames} />}
 
       {tab === 'datos' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -224,7 +231,7 @@ export default function StudentDetail({ student, routines, logs, measurements, i
   );
 }
 
-function TrainerHistory({ routines, logs, measurements, sessions, exerciseNames }: { routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string> }) {
+function TrainerHistory({ studentName, routines, logs, measurements, sessions, exerciseNames }: { studentName: string; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string> }) {
   const [rid, setRid] = useState(routines.find((r) => r.published)?.id ?? routines[0]?.id ?? '');
   const [tab, setTab] = useState<'dia' | 'ent' | 'med'>('dia');
   const dayTitles = useMemo(() => Object.fromEntries(routines.flatMap((r) => r.days.flatMap((d) => d.exercises.map((e) => [e.id, d.title])))), [routines]);
@@ -243,6 +250,7 @@ function TrainerHistory({ routines, logs, measurements, sessions, exerciseNames 
           </select>
         )}
         <span className="tag ink">sólo lectura</span>
+        <PdfButton kind="history" label="Descargar historial (PDF)" data={{ studentName, logs, sessions, exerciseNames, dayTitles, measurements }} />
       </div>
       {tab === 'dia' ? <DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} /> : tab === 'ent' ? (routine ? <TrainingHistory routine={routine} logs={logs} /> : <div className="sheet plain empty">Sin rutinas.</div>) : <MeasurementsHistory items={measurements} />}
     </div>

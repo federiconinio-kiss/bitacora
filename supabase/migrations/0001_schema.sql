@@ -950,3 +950,131 @@ drop policy if exists recipe_items_write on public.recipe_items;
 create policy recipe_items_write on public.recipe_items for all to authenticated
   using (public.can_edit_food(recipe_id)) with check (public.can_edit_food(recipe_id));
 grant select, insert, update, delete on public.recipe_items to authenticated;
+
+-- =====================================================================
+-- PLAN DE 12 SEMANAS: progresión semana a semana (guía de Fede)
+-- =====================================================================
+-- Tipo de ejercicio para elegir la progresión automática. Si queda vacío, la app lo deduce.
+alter table public.exercises
+  add column if not exists kind text check (kind in ('compuesto','aislamiento','otro'));
+update public.exercises set kind = case
+    when muscle_group in ('Cardio','Abdomen') or name ~* '(plancha|paseo del granjero)' then 'otro'
+    when muscle_group in ('Bíceps','Antebrazos','Gemelos','Aductores')
+      or name ~* '(elevaci|apertura|cruce|pec deck|curl|extensi|pushdown|patada|face pull|pullover|p[áa]jaro|abducci|aducci|encogimiento|remo al ment|sissy|franc[ée]s)'
+      then 'aislamiento'
+    else 'compuesto' end
+  where kind is null;
+
+-- La rutina tiene plan cuando plan_level no es nulo. plan_start es el lunes de la semana 1.
+alter table public.routines
+  add column if not exists plan_level text check (plan_level in ('principiante','intermedio','avanzado')),
+  add column if not exists plan_start date,
+  add column if not exists plan_weeks int not null default 12 check (plan_weeks between 4 and 24);
+
+-- Cómo progresa cada ejercicio (vacío = automático según nivel y tipo) y de a cuánto sube.
+alter table public.routine_exercises
+  add column if not exists progression text check (progression in ('lineal','ola','doble','bloque','manual')),
+  add column if not exists increment numeric(5,2) check (increment is null or (increment > 0 and increment <= 50));
+
+-- Objetivo de cada ejercicio en cada semana del plan (lo calcula la app; el profe lo puede cambiar).
+create table if not exists public.week_targets (
+  routine_exercise_id uuid not null references public.routine_exercises(id) on delete cascade,
+  week        int not null check (week between 1 and 24),
+  routine_id  uuid not null references public.routines(id) on delete cascade,
+  weight      numeric(6,2),
+  reps        int not null,
+  reps_max    int,
+  sets        int not null,
+  kind        text not null,
+  note        text not null default '',
+  source      text not null default 'auto' check (source in ('auto','trainer')),
+  updated_at  timestamptz not null default now(),
+  primary key (routine_exercise_id, week)
+);
+create index if not exists week_targets_routine_idx on public.week_targets(routine_id, week);
+alter table public.week_targets enable row level security;
+drop policy if exists wt_select on public.week_targets;
+create policy wt_select on public.week_targets for select to authenticated using (public.can_read_routine(routine_id));
+drop policy if exists wt_write on public.week_targets;
+create policy wt_write on public.week_targets for all to authenticated
+  using (public.can_write_routine(routine_id)) with check (public.can_write_routine(routine_id));
+grant select, insert, update, delete on public.week_targets to authenticated;
+
+-- Estado de cada semana: fase, descarga y si el profe ya la revisó.
+create table if not exists public.plan_weeks (
+  routine_id    uuid not null references public.routines(id) on delete cascade,
+  week          int not null check (week between 1 and 24),
+  phase         text not null default '',
+  step          int,
+  deload        boolean not null default false,
+  approved_at   timestamptz,
+  auto_approved boolean not null default false,
+  created_at    timestamptz not null default now(),
+  primary key (routine_id, week)
+);
+alter table public.plan_weeks enable row level security;
+drop policy if exists pw_select on public.plan_weeks;
+create policy pw_select on public.plan_weeks for select to authenticated using (public.can_read_routine(routine_id));
+drop policy if exists pw_write on public.plan_weeks;
+create policy pw_write on public.plan_weeks for all to authenticated
+  using (public.can_write_routine(routine_id)) with check (public.can_write_routine(routine_id));
+grant select, insert, update, delete on public.plan_weeks to authenticated;
+
+-- Chequeo de fin de ola: 5 respuestas sí/no del alumno.
+create table if not exists public.plan_checkins (
+  routine_id  uuid not null references public.routines(id) on delete cascade,
+  week        int not null check (week between 1 and 24),
+  answers     boolean[] not null check (array_length(answers, 1) = 5),
+  created_at  timestamptz not null default now(),
+  primary key (routine_id, week)
+);
+alter table public.plan_checkins enable row level security;
+drop policy if exists pc_student on public.plan_checkins;
+create policy pc_student on public.plan_checkins for all to authenticated
+  using (exists (select 1 from public.routines r where r.id = routine_id and r.student_id = auth.uid() and r.published))
+  with check (exists (select 1 from public.routines r where r.id = routine_id and r.student_id = auth.uid() and r.published));
+drop policy if exists pc_trainer on public.plan_checkins;
+create policy pc_trainer on public.plan_checkins for select to authenticated using (public.can_write_routine(routine_id));
+grant select, insert, update, delete on public.plan_checkins to authenticated;
+
+-- Con plan, la progresión la propone la semana: el aviso "llegó al tope" queda sólo para ejercicios manuales.
+create or replace function public.check_double_progression()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  rex     public.routine_exercises%rowtype;
+  v_plan  boolean;
+  v_ok    int;
+  v_min_w numeric;
+  v_min_r int;
+begin
+  select * into rex from public.routine_exercises where id = new.routine_exercise_id;
+  if not found or new.exercise_id <> rex.exercise_id then
+    return new; -- los swaps no disparan progresión
+  end if;
+  select r.plan_level is not null into v_plan
+    from public.routine_days d join public.routines r on r.id = d.routine_id where d.id = rex.day_id;
+  if coalesce(v_plan, false) and coalesce(rex.progression, '') <> 'manual' then
+    return new;
+  end if;
+
+  select count(*) filter (where reps >= rex.rep_max
+                            and weight is not null
+                            and weight >= coalesce(rex.target_weight, 0)),
+         min(weight), min(reps)
+    into v_ok, v_min_w, v_min_r
+    from public.set_logs
+   where routine_exercise_id = rex.id
+     and performed_on = new.performed_on
+     and exercise_id = rex.exercise_id
+     and set_number <= rex.sets;
+
+  if v_ok >= rex.sets
+     and not exists (select 1 from public.progression_requests
+                      where routine_exercise_id = rex.id
+                        and (status = 'pending' or triggered_on = new.performed_on)) then
+    insert into public.progression_requests (student_id, routine_exercise_id, triggered_on, weight_at, reps_at)
+    values (new.student_id, rex.id, new.performed_on, v_min_w, v_min_r);
+  end if;
+  return new;
+end $$;
+alter table public.routines add column if not exists plan_synced_at timestamptz;

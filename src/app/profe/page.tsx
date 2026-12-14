@@ -6,7 +6,9 @@ import ProgressionInbox, { type InboxItem } from './ProgressionInbox';
 import NutritionInbox, { type CheckinItem } from './NutritionInbox';
 import SessionsInbox, { type SessionItem } from './SessionsInbox';
 import PushToggle from '@/components/PushToggle';
-import type { DietCheckin, WorkoutSession } from '@/lib/types';
+import type { DietCheckin, PlanCheckin, PlanWeek, WorkoutSession } from '@/lib/types';
+import { syncPlan, currentWeek } from '@/lib/plan/sync';
+import { checkinResult, computePhases, weekOf, type Level } from '@/lib/plan/engine';
 
 export default async function TrainerHome() {
   const { sb, me } = await requireUser('trainer');
@@ -39,6 +41,40 @@ export default async function TrainerHome() {
   (lastLogs ?? []).forEach((l: { student_id: string; performed_on: string }) => { if (!lastBy.has(l.student_id)) lastBy.set(l.student_id, l.performed_on); });
   const inactive = studs.filter((s) => { const d = lastBy.get(s.id); return !d || daysBetween(d, today) >= 7; });
 
+  // Planes semanales: avisos por alumno.
+  const { data: planRs } = studs.length
+    ? await sb.from('routines').select('id, student_id, plan_level, plan_start, plan_weeks').in('student_id', studs.map((s) => s.id)).eq('published', true).not('plan_level', 'is', null).not('plan_start', 'is', null)
+    : { data: [] };
+  type PlanR = { id: string; student_id: string; plan_level: Level; plan_start: string; plan_weeks: number | null };
+  const plansR = (planRs ?? []) as PlanR[];
+  await Promise.all(plansR.map((r) => syncPlan(r.id).catch(() => null)));
+  const pIds = plansR.map((r) => r.id);
+  const [{ data: pws }, { data: pcs }] = pIds.length
+    ? await Promise.all([sb.from('plan_weeks').select('*').in('routine_id', pIds), sb.from('plan_checkins').select('*').in('routine_id', pIds)])
+    : [{ data: [] }, { data: [] }];
+  const trainedWeeks = new Set<string>();
+  const planAlerts = plansR.map((r) => {
+    const st = byId.get(r.student_id);
+    const N = r.plan_weeks ?? 12;
+    const c = currentWeek(r.plan_start);
+    const cks = ((pcs ?? []) as PlanCheckin[]).filter((x) => x.routine_id === r.id);
+    const weeksRows = ((pws ?? []) as PlanWeek[]).filter((x) => x.routine_id === r.id);
+    const phases = computePhases(r.plan_level, N, r.plan_level !== 'principiante', cks);
+    (lastLogs ?? []).forEach((l: { student_id: string; performed_on: string }) => { if (l.student_id === r.student_id && l.performed_on >= r.plan_start) trainedWeeks.add(`${r.id}:${weekOf(r.plan_start, l.performed_on)}`); });
+    const out: { tone: 'g' | 'a' | 'r' | 'i'; text: string }[] = [];
+    if (c > N) out.push({ tone: 'i', text: 'Terminó el plan: armá el próximo bloque.' });
+    else if (c >= 1) {
+      const next = Math.min(c + 1, N);
+      if (next > c && !weeksRows.find((w) => w.week === next)?.approved_at) out.push({ tone: 'a', text: `Semana ${next} para revisar y aprobar.` });
+      if (c > 1 && !trainedWeeks.has(`${r.id}:${c - 1}`)) out.push({ tone: 'r', text: `No entrenó la semana ${c - 1}: repite el peso.` });
+      if (phases[c - 1]?.deload) out.push({ tone: 'i', text: `Semana ${c}: descarga.` });
+      const ck = cks.find((x) => x.week === c - 1) ?? cks.find((x) => x.week === c);
+      if (ck) { const res = checkinResult(ck.answers); out.push({ tone: res.deload ? 'a' : 'g', text: `Chequeo: ${res.yes} “sí” → ${res.deload ? 'descarga' : 'sigue la ola'}${res.jointOnly ? ' (molestias articulares)' : ''}.` }); }
+      else if (phases[c - 1]?.checkin) out.push({ tone: 'i', text: 'Cierra la ola: falta su chequeo.' });
+    } else out.push({ tone: 'i', text: `Arranca el ${fmtDate(r.plan_start)}.` });
+    return { id: r.student_id, name: st?.full_name || st?.email || 'Alumno', week: c, weeks: N, alerts: out };
+  });
+
   const items: InboxItem[] = pending
     .filter((r) => rexMap.has(r.routine_exercise_id))
     .map((r) => {
@@ -61,6 +97,27 @@ export default async function TrainerHome() {
       </div>
 
       <PushToggle compact />
+
+      {planAlerts.length > 0 && (
+        <section className="sheet plain">
+          <h2 className="h-hand" style={{ marginTop: 0, marginBottom: 8 }}>Planes semanales</h2>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+            {planAlerts.map((p) => (
+              <li key={p.id} style={{ borderBottom: '1px solid var(--rule)', padding: '8px 0' }}>
+                <div className="row between wrap">
+                  <Link href={`/profe/alumnos/${p.id}?tab=seguimiento`}><b>{p.name}</b></Link>
+                  <span className="type">{p.week >= 1 && p.week <= p.weeks ? `semana ${p.week} de ${p.weeks}` : ''}</span>
+                </div>
+                {p.alerts.length ? (
+                  <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+                    {p.alerts.map((a, i) => <span key={i} className={`plan-alert ${a.tone}`}>{a.text}</span>)}
+                  </div>
+                ) : <span className="small muted">Todo en orden.</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="stack">

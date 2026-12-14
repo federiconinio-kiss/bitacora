@@ -5,7 +5,8 @@ import { getActiveRoutine } from '@/lib/data';
 import type { ProgressionRequest, SetLog, WorkoutSession } from '@/lib/types';
 import { DAYS, todayISO } from '@/lib/utils';
 import { IconBack } from '@/components/Icons';
-import WorkoutSheet from './WorkoutSheet';
+import WorkoutSheet, { type DayPlan } from './WorkoutSheet';
+import { loadPlan, planWeekOf } from '@/lib/plan/load';
 
 export default async function DayPage({ params, searchParams }: { params: Promise<{ dayId: string }>; searchParams: Promise<{ fecha?: string }> }) {
   const { dayId } = await params;
@@ -26,6 +27,25 @@ export default async function DayPage({ params, searchParams }: { params: Promis
       : Promise.resolve({ data: [] }),
     sb.from('workout_sessions').select('*').eq('student_id', me.id).eq('day_id', day.id).eq('performed_on', date).maybeSingle(),
   ]);
+  // Plan semanal: el objetivo de la semana reemplaza series, reps y carga de la rutina base.
+  const plan = await loadPlan(sb, routine);
+  const week = plan ? planWeekOf(plan, date) : 0;
+  let dayPlan: DayPlan | null = null;
+  let shownDay = day;
+  if (plan && week >= 1 && week <= plan.weeks) {
+    const items = plan.forWeek(week);
+    const ph = plan.phases[week - 1];
+    dayPlan = { level: plan.level, week, weeks: plan.weeks, lastWaveStep: !!ph?.checkin, items: Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { t: v.t, model: v.model }])) };
+    shownDay = {
+      ...day,
+      exercises: day.exercises.map((e) => {
+        const it = items[e.id];
+        if (!it) return e;
+        const { t } = it;
+        return { ...e, sets: t.sets, rep_min: t.reps, rep_max: t.reps_max ?? t.reps, target_weight: t.weight, target_source: t.weight == null ? e.target_source : 'trainer' };
+      }),
+    };
+  }
   const all = (logs ?? []) as SetLog[];
   const current = all.filter((l) => l.performed_on === date);
   // Última sesión previa de cada ejercicio, como referencia en lápiz.
@@ -50,7 +70,8 @@ export default async function DayPage({ params, searchParams }: { params: Promis
         routineId={routine.id}
         initialSession={(wsession as WorkoutSession | null) ?? null}
         date={date}
-        day={day}
+        day={shownDay}
+        plan={dayPlan}
         initial={current}
         previous={previous}
         pendingIds={((reqs ?? []) as ProgressionRequest[]).map((r) => r.routine_exercise_id)}

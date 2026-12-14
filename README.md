@@ -192,3 +192,15 @@ Al armar la rutina, la carga (kg) de cada ejercicio es opcional. Si la dejás va
 1. El alumno carga sus series. Un *trigger* de la base controla que **todas** las series pautadas tengan reps ≥ tope del rango y peso ≥ carga pautada. Si se cumple, crea un pedido pendiente. Los ejercicios de reemplazo no cuentan.
 2. El profe lo ve en **Avisos** y aprueba con el incremento que elija. La función `resolve_progression` actualiza la carga del ejercicio en la rutina.
 3. La próxima vez que el alumno abre la app ve el festejo con la carga nueva. Se muestra una sola vez.
+
+### Plan de 12 semanas (seguimiento semanal)
+Se activa por rutina desde el armador ("Activar seguimiento semanal"). Sigue la guía de progresión por niveles:
+- **Principiante:** progresión lineal. Si completa, sube el salto; si no, repite; dos semanas sin llegar → descarga −10 %.
+- **Intermedio:** olas de 3 semanas (reps máx → medio → mín, sumando peso). Al cerrar cada ola el alumno responde 5 preguntas: con 2 o más "sí" la semana siguiente es de descarga. A las 9 semanas sin descanso hay descarga sí o sí.
+- **Avanzado:** bloques (volumen, fuerza, una semana para afinar y una de marcas). En la sesión puede marcar cómo le salió la primera serie y la app sugiere ajustar el peso.
+- Los aislamientos usan doble progresión. Cada ejercicio puede cambiar su forma de progresar y su salto en kg. "Manual" lo deja como antes, con pedidos de subida.
+
+El motor está en `src/lib/plan/engine.ts` (puro, se usa en servidor y navegador). `src/lib/plan/sync.ts` guarda el objetivo de cada semana en `week_targets` hasta la semana siguiente. Lo ya entrenado, lo editado por el profe y lo aprobado no se recalcula. La semana se aprueba sola a las 48 h de empezar. El profe ve "objetivo vs. lo que hizo" en la pestaña **Seguimiento semanal** del alumno y los avisos en **Avisos**.
+
+### PDF
+El profe y el alumno pueden bajar la rutina (con el plan de 12 semanas, si tiene) y el historial (por día + medidas). Se arman en el navegador con jsPDF (`src/lib/pdf.ts`).

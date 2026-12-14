@@ -3,6 +3,8 @@ import { requireUser } from '@/lib/auth';
 import { getRoutine, namesFor } from '@/lib/data';
 import type { DietCheckin, DietPlan, FoodLog, FullRoutine, Measurement, Profile, SetLog, TrainingInfo, WorkoutSession } from '@/lib/types';
 import StudentDetail from './StudentDetail';
+import { loadPlan } from '@/lib/plan/load';
+import type { PlanData } from './PlanTracker';
 
 export default async function StudentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
@@ -24,6 +26,13 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     sb.from('workout_sessions').select('*').eq('student_id', id).order('performed_on', { ascending: false }).limit(1000),
   ]);
   const exerciseNames = await namesFor(sb, (logs ?? []) as SetLog[]);
+  // Seguimiento semanal: la rutina publicada con plan (o, si no hay, la más reciente con plan).
+  const planRoutine = routines.find((r) => r.published && r.plan_level) ?? routines.find((r) => r.plan_level) ?? null;
+  const pv = planRoutine ? await loadPlan(sb, planRoutine) : null;
+  const plan: PlanData | null = pv && planRoutine ? {
+    routineId: planRoutine.id, level: pv.level, weeks: pv.weeks, start: pv.start, current: pv.current, phases: pv.phases,
+    targets: pv.targets, planWeeks: pv.planWeeks, checkins: pv.checkins,
+  } : null;
 
   return (
     <StudentDetail
@@ -37,7 +46,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       checkins={(checkins ?? []) as DietCheckin[]}
       sessions={(sessions ?? []) as WorkoutSession[]}
       exerciseNames={exerciseNames}
-      initialTab={tab === 'historial' || tab === 'datos' || tab === 'nutricion' ? tab : 'rutinas'}
+      plan={plan}
+      initialTab={tab === 'historial' || tab === 'datos' || tab === 'nutricion' || (tab === 'seguimiento' && plan) ? tab : plan && !tab ? 'seguimiento' : 'rutinas'}
     />
   );
 }

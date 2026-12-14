@@ -39,6 +39,8 @@ export async function applyTemplate(sb: SupabaseClient, routine: FullRoutine, t:
     d.exercises.filter((e) => find(e.name)).forEach((e, k) => rexInput.push({
       day_id: row.id, exercise_id: find(e.name)!.id, position: k, sets: e.sets, rep_min: e.rep_min, rep_max: e.rep_max,
       rest_seconds: e.rest, notes: e.note,
+      // Heavy Duty y Fuerza traen su propia forma de progresar: no la pisa el plan semanal.
+      ...(t.method === 'heavy_duty' || t.method === 'fuerza' ? { progression: 'manual' } : {}),
     }));
   });
   const { data: rexRows, error: e2 } = await sb.from('routine_exercises').insert(rexInput).select('*');

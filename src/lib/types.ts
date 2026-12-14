@@ -19,6 +19,7 @@ export interface Exercise {
   equipment: string;
   video_url: string | null;
   cues: string | null;
+  kind?: 'compuesto' | 'aislamiento' | 'otro' | null;
 }
 
 export interface Routine {
@@ -30,6 +31,11 @@ export interface Routine {
   notes: string;
   published: boolean;
   start_date: string;
+  /** Plan de 12 semanas: nivel con el que progresa (null = sin plan, como antes). */
+  plan_level?: Level | null;
+  /** Lunes de la semana 1 del plan. */
+  plan_start?: string | null;
+  plan_weeks?: number;
   created_at: string;
   updated_at: string;
 }
@@ -56,6 +62,10 @@ export interface RoutineExercise {
   target_set_on: string | null;
   rest_seconds: number | null;
   notes: string;
+  /** Cómo progresa en el plan (null = automático según nivel y tipo de ejercicio). */
+  progression?: 'lineal' | 'ola' | 'doble' | 'bloque' | 'manual' | null;
+  /** Salto de peso (null = automático). */
+  increment?: number | null;
 }
 
 export interface Alternative {
@@ -270,3 +280,31 @@ export interface WorkoutSession {
   trainer_seen_at: string | null;
   created_at: string;
 }
+
+/** Objetivo de un ejercicio en una semana del plan. */
+export interface WeekTarget {
+  routine_exercise_id: string;
+  week: number;
+  routine_id: string;
+  weight: number | null;
+  reps: number;
+  reps_max: number | null;
+  sets: number;
+  kind: import('./plan/engine').TargetKind;
+  note: string;
+  source: 'auto' | 'trainer';
+  updated_at: string;
+}
+
+export interface PlanWeek {
+  routine_id: string;
+  week: number;
+  phase: string;
+  step: number | null;
+  deload: boolean;
+  approved_at: string | null;
+  auto_approved: boolean;
+  created_at: string;
+}
+
+export interface PlanCheckin { routine_id: string; week: number; answers: boolean[]; created_at: string }

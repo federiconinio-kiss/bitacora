@@ -13,6 +13,12 @@ import RestTimer, { type Rest } from '@/components/RestTimer';
 import { dropQueued, enqueue, flushQueue, isNetworkError, readQueue, setKey, type PendingOp, type SetRow } from '@/lib/offlineSets';
 import { SKIP_REASONS, dayProgress, finishSession, fmtDuration, startSession, writeActive } from '@/lib/workout';
 import { IconCheck, IconSwap } from '@/components/Icons';
+import { KIND_SHORT } from '@/lib/plan/view';
+import { effortTip, feelAdvice, liveVerdict, targetText, type Level, type Model, type Target } from '@/lib/plan/engine';
+
+/** Objetivos de la semana del plan para este día (null = rutina sin plan o fuera de las semanas). */
+export interface DayPlan { level: Level; week: number; weeks: number; lastWaveStep: boolean; items: Record<string, { t: Target; model: Model }> }
+type Feel = 'sobrado' | 'justo' | 'limite';
 
 type Day = FullRoutine['days'][number];
 type Rex = Day['exercises'][number];
@@ -25,10 +31,11 @@ const key = (rexId: string, n: number) => `${rexId}:${n}`;
 const selectAll = (el: HTMLInputElement) => requestAnimationFrame(() => { try { el.select(); } catch { /* */ } });
 const STALE_MS = 90 * 60 * 1000;
 
-export default function WorkoutSheet({ studentId, routineId, date, day, initial, previous, pendingIds, initialSession }: {
+export default function WorkoutSheet({ studentId, routineId, date, day, initial, previous, pendingIds, initialSession, plan = null }: {
   studentId: string; routineId: string; date: string; day: Day; initial: SetLog[]; previous: Record<string, SetLog[]>; pendingIds: string[];
-  initialSession: WorkoutSession | null;
+  initialSession: WorkoutSession | null; plan?: DayPlan | null;
 }) {
+  const [feel, setFeel] = useState<Record<string, Feel>>({});
   const router = useRouter();
   const sb = supabaseBrowser();
   const [cells, setCells] = useState<Record<string, Cell>>(() => {
@@ -447,7 +454,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                 {isSwap && <div className="type" style={{ color: 'var(--amber)' }}>en lugar de {rex.exercise.name}</div>}
                 <div className="ex-meta">
                   <span><b>{rex.sets}</b> series</span>
-                  <span><b>{rex.rep_min}–{rex.rep_max}</b> reps</span>
+                  <span><b>{rex.rep_min}{rex.rep_max !== rex.rep_min ? `–${rex.rep_max}` : ''}</b> reps</span>
                   {!isSwap && shownTarget != null && (
                     <span>carga <b className="mark">{fmtKg(shownTarget)}</b>{rex.target_source === 'student' || choosing ? ' (tuya)' : ''}</span>
                   )}
@@ -460,6 +467,38 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
               <VideoButton exercise={ex} />
             </div>
             {rex.notes && <p className="note-hand" style={{ margin: '8px 0 0' }}>{rex.notes}</p>}
+            {plan?.items[rex.id] && !isSwap && (() => {
+              const { t, model } = plan.items[rex.id];
+              const reps = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.reps));
+              const weights = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.weight));
+              const prevTotal = prev.filter((l) => !l.skipped).reduce((a, l) => a + (l.reps ?? 0), 0) || null;
+              const v = liveVerdict(plan.level, model, t, reps, weights, prevTotal, plan.lastWaveStep);
+              const f = feel[rex.id];
+              const adv = f ? feelAdvice(f, weights[0] ?? t.weight) : null;
+              const showFeel = plan.level === 'avanzado' && reps[0] != null && !['deload', 'taper', 'amrap'].includes(t.kind);
+              return (
+                <div className="plan-goal">
+                  <div className="row between wrap" style={{ gap: 6 }}>
+                    <span className="type">Semana {plan.week} de {plan.weeks}</span>
+                    <span className={`plan-peek`}><span className={`k-${t.kind}`}>{KIND_SHORT[t.kind]}</span></span>
+                  </div>
+                  <div className="tgt">{targetText(t)}</div>
+                  {t.note && <p className="small muted" style={{ margin: '2px 0 0' }}>{t.note.replace(/^Si completa esta semana: /, '')}</p>}
+                  <p className="small" style={{ margin: '4px 0 0' }}>💡 {effortTip(plan.level, model, t)}</p>
+                  {showFeel && (
+                    <div className="feel" role="group" aria-label="¿Cómo te salió la primera serie?">
+                      <span className="small">1.ª serie:</span>
+                      {([['sobrado', 'me sobraban'], ['justo', 'justo'], ['limite', 'al límite']] as [Feel, string][]).map(([k, l]) => (
+                        <button key={k} type="button" className={`chip ${f === k ? 'on' : ''}`} aria-pressed={f === k}
+                          onClick={() => setFeel((x) => { const n = { ...x }; if (n[rex.id] === k) delete n[rex.id]; else n[rex.id] = k; return n; })}>{l}</button>
+                      ))}
+                    </div>
+                  )}
+                  {adv && <div className={`verdict ${adv.tone}`} style={{ marginTop: 8 }} role="status"><b>{adv.title}</b><span>{adv.text}</span></div>}
+                  {v && <div className={`verdict ${v.tone}`} style={{ marginTop: 8 }} role="status"><b>{v.title}</b><span>{v.text}</span></div>}
+                </div>
+              );
+            })()}
             {choosing && (
               <p className="notice amber small" style={{ margin: '10px 0 0' }}>
                 Elegí un peso con el que llegues a {rex.rep_min}–{rex.rep_max} reps con buena técnica. El de hoy queda como tu <b>carga inicial</b>
@@ -502,7 +541,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                   }
                   const c = cells[k] ?? { reps: '', weight: '' };
                   const r = num(c.reps);
-                  const top = r != null && r >= rex.rep_max;
+                  const top = !plan?.items[rex.id] && r != null && r >= rex.rep_max;
                   const doneSet = r != null && num(c.weight) != null;
                   return (
                     <tr key={n} className={r != null ? 'done' : ''}>
@@ -515,7 +554,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                       </td>
                       <td>
                         <input className="cell-in" inputMode="numeric" enterKeyHint="next" aria-label={`Repeticiones serie ${n}`}
-                          placeholder={`${rex.rep_min}–${rex.rep_max}`} value={c.reps} onFocus={(e) => selectAll(e.currentTarget)}
+                          placeholder={rex.rep_max !== rex.rep_min ? `${rex.rep_min}–${rex.rep_max}` : String(rex.rep_min)} value={c.reps} onFocus={(e) => selectAll(e.currentTarget)}
                           onChange={(e) => set(k, 'reps', e.target.value.replace(/\D/g, ''))} onBlur={() => saveCell(rex, n)} />
                       </td>
                       <td className="ok">

@@ -6,7 +6,7 @@ import { todayISO } from './utils';
 export async function duplicateRoutine(sb: SupabaseClient, r: FullRoutine, studentId = r.student_id) {
   const { data: nr, error } = await sb
     .from('routines')
-    .insert({ student_id: studentId, name: `${r.name} (copia)`, goal: r.goal, notes: r.notes, start_date: todayISO(), published: false })
+    .insert({ student_id: studentId, name: `${r.name} (copia)`, goal: r.goal, notes: r.notes, start_date: todayISO(), published: false, plan_weeks: r.plan_weeks ?? 12 })
     .select('id').single();
   if (error) throw error;
   for (const d of r.days) {
@@ -16,6 +16,7 @@ export async function duplicateRoutine(sb: SupabaseClient, r: FullRoutine, stude
       const { data: ne, error: e2 } = await sb.from('routine_exercises').insert({
         day_id: nd.id, exercise_id: e.exercise_id, position: e.position, sets: e.sets, rep_min: e.rep_min, rep_max: e.rep_max,
         target_weight: e.target_weight, target_source: e.target_source, rest_seconds: e.rest_seconds, notes: e.notes,
+        progression: e.progression ?? null, increment: e.increment ?? null,
       }).select('id').single();
       if (e2) throw e2;
       if (e.alternatives.length) {
