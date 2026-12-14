@@ -11,7 +11,7 @@ export default function PlanLogic({ level, goal, who }: { level: Level; goal: Go
       <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 20 }}>
         {items.map((t) => <li key={t}>{t}</li>)}
       </ul>
-      {who === 'profe' && <p className="type" style={{ margin: '6px 0 0' }}>Tocá o pasá el mouse por una celda de la tabla para ver el motivo de esa semana.</p>}
+      {who === 'profe' && <p className="type" style={{ margin: '6px 0 0' }}>En la tabla de la proyección («Ver las semanas de cada ejercicio»), tocá cualquier celda: abajo del ejercicio aparece el motivo de esa semana.</p>}
       {who === 'alumno' && <p className="type" style={{ margin: '6px 0 0' }}>Con lo que anotás, la app propone la semana siguiente y tu profe la revisa.</p>}
     </details>
   );

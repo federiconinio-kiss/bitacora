@@ -21,7 +21,7 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [why, setWhy] = useState<string | null>(null);
+  const [why, setWhy] = useState<{ rex: string; i: number } | null>(null);
   const level = r.plan_level ?? null;
   const goal: Goal = r.plan_goal ?? 'hipertrofia';
   const weeks = r.plan_weeks ?? 12;
@@ -127,14 +127,37 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
                   <tr><th colSpan={phases.length + 1} scope="colgroup" className="type" style={{ textAlign: 'left' }}>{d.title}</th></tr>
                   {d.exercises.map((e) => {
                     const ts = project(level, cfgOf(e), phases, phases.length, r.days.flatMap((x) => x.exercises).map(cfgOf), goal);
+                    const sel = why?.rex === e.id && ts ? ts[why.i] : null;
                     return (
-                      <tr key={e.id}>
-                        <th scope="row" style={{ whiteSpace: 'normal', minWidth: 140 }}>{e.exercise.name}</th>
-                        {ts ? ts.map((t, i) => {
-                          const c = cellParts(t);
-                          return <td key={i}><span className={`plan-cell k-${t.kind}`} title={t.note} tabIndex={0} onClick={() => setWhy(`${e.exercise.name} · S${i + 1}: ${t.note}`)}><b>{c.w}</b><small>{c.scheme} · {KIND_SHORT[t.kind]}</small></span></td>;
-                        }) : <td colSpan={phases.length} className="muted">Manual: lo ajustás vos</td>}
-                      </tr>
+                      <Fragment key={e.id}>
+                        <tr>
+                          <th scope="row" style={{ whiteSpace: 'normal', minWidth: 140 }}>{e.exercise.name}</th>
+                          {ts ? ts.map((t, i) => {
+                            const c = cellParts(t);
+                            const on = why?.rex === e.id && why.i === i;
+                            return (
+                              <td key={i}>
+                                <button type="button" className={`plan-cell k-${t.kind}`} title={t.note} aria-pressed={on}
+                                  aria-label={`Semana ${i + 1}: ${c.w} ${c.scheme}. Ver el motivo`}
+                                  onClick={() => setWhy(on ? null : { rex: e.id, i })}>
+                                  <b>{c.w}</b><small>{c.scheme} · {KIND_SHORT[t.kind]}</small>
+                                </button>
+                              </td>
+                            );
+                          }) : <td colSpan={phases.length} className="muted">Manual: lo ajustás vos</td>}
+                        </tr>
+                        {sel && why && (
+                          <tr>
+                            <td colSpan={phases.length + 1} style={{ padding: '2px 0 8px' }}>
+                              <div className="notice small plan-why" role="status">
+                                <b>{e.exercise.name} · semana {why.i + 1} ({PHASE_LABEL[phases[why.i].label]}{phases[why.i].deload ? ', descarga' : ''}):</b>{' '}
+                                {sel.note || 'Sin cambios respecto de la semana anterior.'}
+                                {' '}<button type="button" className="btn ghost sm" onClick={() => setWhy(null)}>Cerrar</button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </Fragment>
@@ -142,7 +165,6 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
             </tbody>
           </table>
           {rexes.some(({ e }) => e.target_weight == null) && <p className="type" style={{ color: 'var(--amber)' }}>Los ejercicios sin carga la definen en la primera sesión; desde ahí progresan solos.</p>}
-          {why && <p className="notice small" role="status" style={{ margin: '6px 0' }}>{why}</p>}
           <p className="type">Proyección suponiendo que completa cada semana (en doble progresión, que suma 1 rep por serie por semana). Si no llega, la app repite el peso o descarga.</p>
         </div>
       )}

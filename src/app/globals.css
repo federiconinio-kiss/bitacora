@@ -470,3 +470,4 @@ button.plan-cell { cursor: pointer; }
 @media (max-width: 520px) { .helms-dl > div { grid-template-columns: 1fr; gap: 0; } }
 .plan-logic summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .stamp.helms { background: rgba(47,122,75,.1); color: var(--green); border-color: var(--green); }
+.plan-why { position: sticky; left: 0; white-space: normal; box-sizing: border-box; width: min(640px, calc(100vw - 84px)); }
