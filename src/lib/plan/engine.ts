@@ -94,7 +94,8 @@ export function autoIncrement(model: Model, e: ExInfo): number {
   const db = e.equipment === 'Mancuernas';
   if (model === 'doble') return db ? 2 : 2.5;
   if (model === 'lineal') return db ? (iso ? 1 : 2) : iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
-  if (model === 'ola') return db ? 2 : e.equipment === 'Barra' ? (e.muscle_group === 'Hombros' ? 2.5 : 5) : isLower(e) ? 5 : 2.5;
+  // Helms (intermedio, hipertrofia): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto.
+  if (model === 'ola') return db ? 2 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   if (model === 'bloque') return BASICS.test(e.name) ? 2.5 : db ? 2 : isLower(e) && e.equipment !== 'Barra' && e.equipment !== 'Polea' ? 5 : 2.5;
   return 2.5;
 }
@@ -250,6 +251,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
   let waveClean = true;                 // ola: completó todos los pasos de la ola
   const reals: { t: Target; o: Outcome; k: number }[] = []; // semanas que no fueron descarga
   const lastReal = () => reals[reals.length - 1] ?? null;
+  let lineBack: number | null = null; // lineal: peso al que vuelve después de la descarga −10 %
+  let stalls = 0; // lineal / ola: veces que se trabó (Helms: después, saltos más chicos)
   let lag = 0; // bloque: saltos de carga que no se hicieron por semanas incompletas
 
   for (let k = 1; k <= upto; k++) {
@@ -263,9 +266,19 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       if (!prev) t = { weight: cfg.target_weight, reps: cfg.rep_max, reps_max: null, sets: cfg.sets, kind: 'start', note: cfg.target_weight == null ? 'Semana 1: elegí una carga con la que llegues cómodo' : 'Semana 1' };
       else {
         const w = base(prev, po);
+        // Helms: después de trabarse dos veces, saltos de la mitad (o, si ya es el salto chico, subir cada dos semanas).
+        const slow = stalls >= 2, incNow = slow && inc >= 5 ? inc / 2 : inc;
         if (po!.status === 'missed') t = { ...prev, kind: 'repeat', note: 'No se hizo la semana pasada: repite' };
-        else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + inc, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(inc)} kg` }; }
-        else if (failW != null && w != null && Math.abs(failW - w) < 0.01) { failW = null; t = { ...prev, weight: roundW(w * 0.9), kind: 'deload', note: `Dos semanas sin completar ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: descarga −10 % y retoma desde ahí` }; }
+        else if (prev.kind === 'deload' && lineBack != null) {
+          t = { ...prev, weight: lineBack, kind: 'up', note: `Después de la descarga vuelve a ${fmtW(lineBack)} kg, el peso donde se había trabado` };
+          lineBack = null;
+        }
+        else if (po!.status === 'hit' && slow && inc < 5 && prev.kind === 'up') { failW = null; t = { ...prev, weight: w, kind: 'hold', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite una semana para que cueste menos y después sube (ya se trabó dos veces)` }; }
+        else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + incNow, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(incNow)} kg` }; }
+        else if (failW != null && w != null && Math.abs(failW - w) < 0.01) {
+          failW = null; stalls++; lineBack = w;
+          t = { ...prev, weight: inc >= 2.5 ? round25(w * 0.9) : roundW(w * 0.9), kind: 'deload', note: `Dos semanas sin completar ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: descarga −10 % y la semana siguiente vuelve a ${fmtW(w)} kg${stalls >= 3 ? '. Ya se trabó tres veces: conviene pasarlo a progresión de intermedio' : stalls === 2 ? '; desde ahí sube de a saltos más chicos' : ''}` };
+        }
         else { failW = w; t = { ...prev, weight: w, kind: 'keep', note: `No completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite el peso` }; }
       }
     } else if (model === 'doble') {
@@ -307,11 +320,13 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         t = { weight: waveStart, reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
       } else if (step === 0) {
         if (po && prev.kind !== 'deload' && po.status !== 'hit') waveClean = false;
+        if (!waveClean) stalls++;
         const w = waveStart == null ? null : waveClean ? waveStart + winc : waveStart;
-        t = { weight: w, reps: reps[0], reps_max: null, sets: cfg.sets, kind: waveClean ? 'up' : 'keep', note: waveClean ? `Ola ${ph.wave}: arranca ${fmtW(winc)} kg más arriba que la anterior` : `Ola ${ph.wave}: arranca con el mismo peso (la anterior no se completó entera)` };
+        t = { weight: w, reps: reps[0], reps_max: null, sets: cfg.sets, kind: waveClean ? 'up' : 'keep', note: waveClean ? `Ola ${ph.wave}: arranca ${fmtW(winc)} kg más arriba que la anterior` : `Ola ${ph.wave}: arranca con el mismo peso de la ola anterior, un 5–10 % por debajo de donde se trabó${inc >= 5 ? `; desde ahora sube de a ${fmtW(inc / 2)} kg` : ''}` };
       } else {
         const w = base(prev, po);
-        if (po!.status === 'hit') t = { weight: w == null ? null : w + inc, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up', note: `Ola: +${fmtW(inc)} kg y ${reps[step]} reps` };
+        const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
+        if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up', note: `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps` };
         else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
@@ -466,7 +481,7 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   const inc = 0; void inc;
   if (model === 'lineal') {
     if (hit) return { tone: 'g', title: '¡Superado! La semana que viene sube el peso', text: `Completaste ${t.sets}×${t.reps} con ${fmtW(w)} kg.` };
-    if (t.kind === 'keep') return { tone: 'r', title: 'La semana que viene: descarga −10 %', text: `Segunda semana sin llegar a ${t.reps} con ${fmtW(w)} kg. Bajamos un poco para recuperar y volvemos a subir desde ahí.` };
+    if (t.kind === 'keep') return { tone: 'r', title: 'La semana que viene: descarga −10 %', text: `Segunda semana sin llegar a ${t.reps} con ${fmtW(w)} kg. Bajamos un poco para recuperar y a la semana siguiente volvés a ${fmtW(w)} kg.` };
     return { tone: 'a', title: `La semana que viene repetís ${fmtW(w)} kg`, text: `No llegaste a ${t.reps} en todas las series. No pasa nada: repetimos para afianzar.` };
   }
   if (model === 'doble') {
