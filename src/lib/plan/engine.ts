@@ -39,7 +39,19 @@ export interface RexCfg {
 export interface LogLite { set_number: number; reps: number | null; weight: number | null; skipped?: boolean }
 
 export type Status = 'hit' | 'fail' | 'missed';
-export interface Outcome { status: Status; weight: number | null; total: number; reps: number[] }
+/** total = reps hechas con el peso pautado (o más); light = series hechas con menos peso (no suman). */
+export interface Outcome { status: Status; weight: number | null; total: number; reps: number[]; light?: number; bySet?: Record<number, number> }
+
+/**
+ * Reps sumadas respecto de la semana anterior, serie por serie y sólo con el peso pautado:
+ * una serie hecha con menos peso (en cualquiera de las dos semanas) no se compara.
+ */
+export function repsGained(cur: Record<number, number>, prev: Record<number, number>) {
+  let d = 0;
+  for (const k of Object.keys(cur)) if (k in prev) d += cur[+k] - prev[+k];
+  return d;
+}
+const bySetOf = (sets: { n: number; r: number }[]) => Object.fromEntries(sets.map((x) => [x.n, x.r])) as Record<number, number>;
 
 export interface Phase { week: number; step: number | null; deload: boolean; wave: number; label: PhaseLabel; checkin: boolean }
 export type PhaseLabel = 'lineal' | 'ola' | 'descarga' | 'acumulacion' | 'intensificacion' | 'realizacion';
@@ -122,8 +134,12 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   const weight = Math.max(...done.map((l) => Number(l.weight ?? 0)));
   const need = model === 'doble' && t.kind !== 'deload' ? (t.reps_max ?? t.reps) : t.reps;
   const ref = t.weight ?? weight;
-  const ok = done.filter((l) => Number(l.weight ?? 0) >= ref - 0.01 && (l.reps ?? 0) >= need).length;
-  return { status: ok >= t.sets ? 'hit' : 'fail', weight, total: done.reduce((s, l) => s + (l.reps ?? 0), 0), reps: done.map((l) => l.reps ?? 0) };
+  const atW = done.filter((l) => Number(l.weight ?? 0) >= ref - 0.01);
+  const ok = atW.filter((l) => (l.reps ?? 0) >= need).length;
+  return {
+    status: ok >= t.sets ? 'hit' : 'fail', weight, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
+    reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
+  };
 }
 
 // ------------------------------ Fases de la rutina ------------------------------
@@ -230,10 +246,13 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${cfg.sets}×${cfg.rep_max} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
         else {
           const before = reals.length >= 2 ? reals[reals.length - 2] : null;
-          const more = before && before.o.status !== 'missed' && base(before.t, before.o) === w ? ref.o.total - before.o.total : 0;
+          const same = before && before.o.status !== 'missed' && base(before.t, before.o) === w;
+          const more = !same ? 0 : ref.o.bySet && before!.o.bySet ? repsGained(ref.o.bySet, before!.o.bySet) : ref.o.total - before!.o.total;
+          const light = ref.o.light ?? 0;
+          const lightTxt = light ? ` (bajó el peso en ${light} serie${light > 1 ? 's' : ''}: esas reps no cuentan)` : '';
           t = more > 0
-            ? { ...prevReal, weight: w, kind: 'reps', note: `Sumó ${more} reps: sigue con ${fmtW(w)} kg hasta cerrar ${cfg.sets}×${cfg.rep_max}` }
-            : { ...prevReal, weight: w, kind: 'keep', note: `Sigue con ${fmtW(w)} kg hasta cerrar ${cfg.sets}×${cfg.rep_max}` };
+            ? { ...prevReal, weight: w, kind: 'reps', note: `Sumó ${more} rep${more > 1 ? 's' : ''} con ${fmtW(w)} kg${lightTxt}: sigue con ese peso hasta cerrar ${cfg.sets}×${cfg.rep_max}` }
+            : { ...prevReal, weight: w, kind: 'keep', note: `${light ? `Bajó el peso en ${light} serie${light > 1 ? 's' : ''}` : 'No sumó reps'}: sigue con ${fmtW(w)} kg hasta cerrar ${cfg.sets}×${cfg.rep_max}` };
         }
       }
     } else if (model === 'ola') {
@@ -307,8 +326,8 @@ export const targetText = (t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'set
   t.kind === 'amrap' ? `${fmtW(t.weight)} kg × máx. reps` : `${t.weight == null ? 'carga a elegir' : `${fmtW(t.weight)} kg`} × ${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
 
 /** Decisión al instante mientras carga las series (lo que pasaría la semana que viene). */
-export function liveVerdict(level: Level, model: Model, t: Target, reps: (number | null)[], weights: (number | null)[], prevTotal: number | null, lastWaveStep: boolean) {
-  const done = reps.map((r, i) => ({ r: r ?? 0, w: weights[i] ?? t.weight ?? 0 })).filter((x) => x.r > 0);
+export function liveVerdict(level: Level, model: Model, t: Target, reps: (number | null)[], weights: (number | null)[], prevBySet: Record<number, number> | null, lastWaveStep: boolean) {
+  const done = reps.map((r, i) => ({ n: i + 1, r: r ?? 0, w: weights[i] ?? t.weight ?? 0 })).filter((x) => x.r > 0);
   if (t.kind === 'deload') return { tone: 'i', title: 'Semana de descarga', text: 'Tomalo liviano: sirve para recuperarte y volver más fuerte.' };
   if (t.kind === 'taper') return { tone: 'i', title: 'Semana para afinar', text: 'Pocas reps y livianas: llegás descansado a las marcas.' };
   if (t.kind === 'amrap') return done.length
@@ -317,7 +336,10 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   if (done.length < t.sets) return null;
   const need = model === 'doble' ? (t.reps_max ?? t.reps) : t.reps;
   const hit = done.slice(0, t.sets).every((x) => x.r >= need && x.w >= (t.weight ?? 0) - 0.01);
-  const total = done.reduce((s, x) => s + x.r, 0);
+  // Sólo suman las reps hechas con el peso pautado (o más).
+  const atW = done.filter((x) => x.w >= (t.weight ?? 0) - 0.01);
+  const total = atW.reduce((s, x) => s + x.r, 0);
+  const light = done.length - atW.length;
   const w = t.weight ?? Math.max(...done.map((x) => x.w));
   const inc = 0; void inc;
   if (model === 'lineal') {
@@ -327,7 +349,10 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   }
   if (model === 'doble') {
     if (hit) return { tone: 'g', title: '¡Techo cerrado! La próxima sube el peso', text: `Hiciste ${t.sets}×${need}: subís y volvés a ${t.reps} reps.` };
-    if (prevTotal != null && total > prevTotal) return { tone: 'i', title: `+${total - prevTotal} reps. Seguís con ${fmtW(w)} kg`, text: `Cuando cierres ${t.sets}×${need}, sube el peso.` };
+    const lightTxt = light ? ` Las ${light === 1 ? 'reps de la serie' : `reps de las ${light} series`} con menos peso no cuentan.` : '';
+    const gained = prevBySet ? repsGained(bySetOf(atW), prevBySet) : 0;
+    if (gained > 0) return { tone: 'i', title: `+${gained} rep${gained > 1 ? 's' : ''} con ${fmtW(w)} kg. Seguís con ese peso`, text: `Cuando cierres ${t.sets}×${need}, sube el peso.${lightTxt}` };
+    if (light) return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Bajaste el peso en ${light === 1 ? '1 serie' : `${light} series`}: para avanzar, sumá reps con ${fmtW(w)} kg.` };
     return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Sumá reps hasta cerrar ${t.sets}×${need}.` };
   }
   if (hit) return lastWaveStep
