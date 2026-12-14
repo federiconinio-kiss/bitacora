@@ -219,7 +219,8 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   // Doble progresión: si hizo todas las series con más peso que el pautado (cumpla o no el techo), ese pasa a ser su peso.
   const heavy = model === 'doble' && t.weight != null && t.kind !== 'deload' && t.kind !== 'taper'
     ? done.filter((l) => Number(l.weight ?? 0) > t.weight! + 0.01).map((l) => Number(l.weight ?? 0)).sort((a, b) => b - a) : [];
-  const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : null;
+  // Si hizo menos series que las pautadas pero todas (al menos 2) con más peso, también cuenta.
+  const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
   return {
     status: hit ? 'hit' : 'fail', weight, eff: dEff ?? (t.weight != null && minW != null && minW > t.weight + 0.01 && model !== 'doble' ? minW : null), total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
     reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
@@ -568,7 +569,7 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   if (model === 'doble') {
     // Todas las series con más peso que el pautado: ese pasa a ser su peso (no vuelve al pautado).
     const heavy = t.weight != null ? done.map((x) => x.w).filter((x) => x > t.weight! + 0.01).sort((a, b) => b - a) : [];
-    const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : null;
+    const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
     if (dEff != null) {
       const top = done.filter((x) => x.w >= dEff - 0.01).sort((a, b) => b.w - a.w).slice(0, t.sets);
       return top.every((x) => x.r >= need)
