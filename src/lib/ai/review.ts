@@ -2,7 +2,8 @@ import 'server-only';
 import { z } from 'zod/v4';
 import type { FullRoutine, Measurement } from '@/lib/types';
 import { DAYS } from '@/lib/utils';
-import { GUIDE_PRINCIPLES } from './guide';
+import { GUIDE_PLAN, GUIDE_PRINCIPLES } from './guide';
+import { modelOf } from '@/lib/plan/engine';
 import { AiError, parseWithClaude } from './claude';
 
 export type Methodology = 'guia' | 'evidencia' | 'piramide' | 'heavy_duty' | 'ambas';
@@ -90,6 +91,8 @@ MARCO "Evidencia científica actual y práctica aceptada". No sigas a un autor: 
 
 ${GUIDE_PRINCIPLES}
 
+${GUIDE_PLAN}
+
 Si Fede pide comparar Pirámide y Heavy Duty, evaluá la rutina con los dos, mostrá dónde coinciden y dónde no, y en las sugerencias aclará a qué marco responde cada una (por ejemplo, empezando el motivo con "Pirámide:" o "Heavy Duty:").
 
 NIVEL DEL ALUMNO. Ajustá todo al nivel:
@@ -134,6 +137,8 @@ export function describeRoutine(r: FullRoutine) {
   const lines: string[] = [];
   lines.push(`Rutina: "${r.name}" — ${r.days.length} días por semana.`);
   if (r.notes) lines.push(`Indicaciones generales del profe: ${r.notes}`);
+  if (r.plan_level) lines.push(`Plan semanal ACTIVO: nivel ${r.plan_level}, ${r.plan_weeks ?? 12} semanas. La progresión de cada ejercicio la calcula la app con las reglas del plan (salvo los marcados "manual").`);
+  else lines.push('Plan semanal: no activo (la progresión la maneja el profe con doble progresión y pedidos de subida).');
   r.days.forEach((d, i) => {
     lines.push('');
     lines.push(`Día ${i + 1}: ${d.title}${d.day_of_week ? ` (${DAYS[d.day_of_week - 1]})` : ''}`);
@@ -142,7 +147,8 @@ export function describeRoutine(r: FullRoutine) {
       const load = e.target_weight != null ? `${e.target_weight} kg${e.target_source === 'student' ? ' (elegida por el alumno)' : ''}` : 'sin carga pautada (la elige el alumno)';
       const alts = e.alternatives.length ? ` | reemplazos posibles: ${e.alternatives.map((a) => a.name).join(', ')}` : '';
       const notes = e.notes ? ` | nota: ${e.notes}` : '';
-      lines.push(`  ${j + 1}. ${e.exercise.name} [${e.exercise.muscle_group}, ${e.exercise.equipment || 'sin dato'}] — ${e.sets} series × ${e.rep_min}–${e.rep_max} reps, carga: ${load}, pausa: ${fmtRest(e.rest_seconds)}${alts}${notes}`);
+      const prog = r.plan_level ? ` | progresa por: ${modelOf(r.plan_level as Level, e)}${e.progression ? ' (elegido por el profe)' : ' (automático)'}${e.increment != null ? `, salto ${e.increment} kg` : ''}` : '';
+      lines.push(`  ${j + 1}. ${e.exercise.name} [${e.exercise.muscle_group}, ${e.exercise.equipment || 'sin dato'}] — ${e.sets} series × ${e.rep_min}–${e.rep_max} reps, carga: ${load}, pausa: ${fmtRest(e.rest_seconds)}${prog}${alts}${notes}`);
     });
   });
   return lines.join('\n');

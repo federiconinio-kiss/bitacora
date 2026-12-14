@@ -6,7 +6,8 @@
  *  - lineal  (principiante): si completa todo sube el salto; si no, repite; 2 semanas sin llegar → −10 %.
  *  - ola     (compuestos):   3 semanas con reps máx → medio → mín y más peso; la 4.ª la decide el chequeo.
  *  - doble   (aislamiento):  mismo peso sumando reps hasta el techo del rango; ahí sube y vuelve al mínimo.
- *  - bloque  (básicos de un avanzado): 6 semanas de volumen, 4 de fuerza, 1 para afinar y 1 de marcas.
+ *  - bloque  (básicos de un avanzado): 6 semanas de acumulación, 4 de intensificación, 1 para afinar y 1 de marcas.
+ *             Cada básico va 3 veces por semana (hipertrofia, técnica con singles y fuerza) y cada día progresa distinto.
  *  - manual: lo maneja el profe como antes (sin objetivos semanales).
  */
 
@@ -101,6 +102,19 @@ export const incrementOf = (level: Level, r: Pick<RexCfg, 'progression' | 'incre
   Number(r.increment ?? autoIncrement(modelOf(level, r), r.exercise));
 /** Cuánto arranca más arriba la ola siguiente: la mitad del salto (con mancuernas, el salto entero). */
 const waveInc = (e: ExInfo, inc: number) => (e.equipment === 'Mancuernas' ? inc : Math.max(2.5, inc / 2));
+
+/**
+ * Rol de un básico de avanzado según su rango de reps: singles = técnica, hasta 6 = fuerza, más = hipertrofia.
+ * Así el mismo ejercicio en tres días distintos progresa como pide la guía (día A, B y C).
+ */
+export type BlockRole = 'hip' | 'tec' | 'fue';
+export const blockRole = (c: Pick<RexCfg, 'rep_max'>): BlockRole => (c.rep_max <= 2 ? 'tec' : c.rep_max <= 6 ? 'fue' : 'hip');
+/** Saltos acumulados (en múltiplos del salto) de las 10 semanas de acumulación + intensificación, por rol. */
+const BLOCK_OFF: Record<BlockRole, number[]> = {
+  hip: [0, 1, 2, 2, 3, 4, 5, 6, 7, 8],
+  tec: [0, 1, 2, 2, 3, 4, 4, 5, 6, 7],
+  fue: [0, 1, 2, 3, 4, 5, 3, 4, 5, 6],
+};
 
 // ------------------------------ Utilidades ------------------------------
 export const roundW = (x: number) => Math.round(x * 2) / 2;
@@ -217,7 +231,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
   let waveClean = true;                 // ola: completó todos los pasos de la ola
   const reals: { t: Target; o: Outcome; k: number }[] = []; // semanas que no fueron descarga
   const lastReal = () => reals[reals.length - 1] ?? null;
-  let acuLast: number | null = null, int0: number | null = null, int3: number | null = null; // bloque
+  let lag = 0; // bloque: saltos de carga que no se hicieron por semanas incompletas
 
   for (let k = 1; k <= upto; k++) {
     const ph = phases[k - 1];
@@ -272,23 +286,49 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
-      // bloque (12 semanas: 6 volumen, 4 fuerza, afinar, marcas). Con otra duración se reparte igual.
-      const N = phases.length, acuEnd = Math.round(N / 2), intEnd = N - 2;
-      const w = prev ? base(prev, po) : null;
-      const okPrev = !po || po.status === 'hit';
-      if (!prev) t = { weight: cfg.target_weight, reps: cfg.rep_max, reps_max: null, sets: cfg.sets, kind: 'start', note: 'Acumulación: volumen, que te queden 2 en el tanque' };
-      else if (k <= acuEnd) {
-        const r = k <= Math.ceil(acuEnd / 2) ? cfg.rep_max : Math.max(cfg.rep_min, cfg.rep_max - 2);
-        const up = okPrev && k % 2 === 1 && w != null;
-        t = { weight: up ? w! + inc : w, reps: r, reps_max: null, sets: cfg.sets, kind: up ? 'up' : okPrev ? 'keep' : po!.status === 'missed' ? 'repeat' : 'keep', note: up ? `Acumulación: +${fmtW(inc)} kg` : okPrev ? 'Acumulación: mismo peso, consolidá' : 'No completó: repite el peso' };
-      } else if (k <= intEnd) {
-        const i = k - acuEnd - 1;
-        if (i === 0) { acuLast = w; int0 = w == null ? null : round25(w * 1.13); t = { weight: int0, reps: 5, reps_max: null, sets: 4, kind: 'up', note: 'Bloque de fuerza: menos reps, más peso' }; }
-        else t = { weight: okPrev && w != null ? w + inc : w, reps: [5, 4, 3, 3, 3, 3][i] ?? 3, reps_max: null, sets: 4, kind: okPrev ? 'up' : 'keep', note: okPrev ? `Fuerza: +${fmtW(inc)} kg` : 'No completó: repite el peso' };
-        if (k === intEnd) int3 = t.weight;
-      } else if (k === N - 1) t = { weight: int0 ?? w, reps: 1, reps_max: null, sets: 3, kind: 'taper', note: 'Afinar: singles livianos, que te queden 4 en el tanque' };
-      else t = { weight: int3 != null ? round25(int3 * 0.95) : w, reps: 1, reps_max: null, sets: 1, kind: 'amrap', note: 'Marcas: hacé todas las reps que puedas con buena técnica (AMRAP)' };
-      void acuLast;
+      // Bloques del avanzado (guía de simulación): cada básico va 3 veces por semana y cada día progresa distinto.
+      const role = blockRole(cfg);
+      const N = phases.length, acc = Math.round(N / 2), intEnd = N - 2, intLen = Math.max(intEnd - acc, 0);
+      const idxOf = (kk: number) => (kk <= acc ? Math.floor(((kk - 1) * 6) / acc) : 6 + Math.floor(((kk - acc - 1) * 4) / Math.max(intLen, 1)));
+      const off = BLOCK_OFF[role];
+      const w0 = cfg.target_weight ?? outcomes[1]?.weight ?? null;
+      const at = (i: number) => (w0 == null ? null : w0 + inc * (off[Math.min(i, 9)] - lag));
+      if (k <= intEnd) {
+        const i = idxOf(k);
+        // Si la semana pasada no la completó, no avanza: mantiene el peso (y todo lo que sigue se corre).
+        if (prev && po && po.status !== 'hit' && k > 1 && off[i] > off[idxOf(k - 1)]) lag += off[i] - off[idxOf(k - 1)];
+        const w = at(i);
+        const r = role === 'tec' ? 1 : role === 'hip'
+          ? (i < 6 ? Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2)) : Math.min(cfg.rep_max, [6, 6, 5, 5][i - 6]))
+          : Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2, 0, 1, 2, 2][i]);
+        const sets = role === 'hip' && i >= 6 ? Math.max(1, cfg.sets - 1) : cfg.sets;
+        const pw = prev?.weight ?? null;
+        const phaseName = i < 6 ? 'Acumulación' : 'Intensificación';
+        const dayName = role === 'hip' ? 'día de hipertrofia' : role === 'tec' ? 'día de técnica' : 'día de fuerza';
+        const kind: TargetKind = !prev ? 'start'
+          : po && po.status === 'missed' && w === pw ? 'repeat'
+          : po && po.status === 'fail' && w === pw ? 'keep'
+          : w != null && pw != null && w > pw ? 'up'
+          : w != null && pw != null && w < pw ? 'start' : 'keep';
+        const why = kind === 'repeat' ? 'no se hizo la semana pasada: repite el peso'
+          : kind === 'keep' && po?.status === 'fail' ? 'no completó la semana pasada: repite el peso'
+          : kind === 'up' ? `+${fmtW((w ?? 0) - (pw ?? 0))} kg`
+          : kind === 'start' && prev ? 'arranca el bloque de fuerza: menos peso y más reps que la semana pasada'
+          : kind === 'keep' ? 'mismo peso, consolidá' : 'semana 1';
+        t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}` };
+      } else if (k === N - 1 || role !== 'fue') {
+        // Afinar (y en la semana de marcas, los días que no son de fuerza): mitad de series, liviano.
+        const i = role === 'fue' ? 2 : 5;
+        const test = k === N;
+        t = {
+          weight: at(i), reps: role === 'tec' ? 1 : Math.min(cfg.rep_max, role === 'hip' ? 5 : Math.max(1, cfg.rep_max - 2)), reps_max: null,
+          sets: role === 'tec' ? cfg.sets : Math.max(1, Math.ceil(cfg.sets / 2)), kind: 'taper',
+          note: test ? 'Semana de marcas: este día va liviano; el test se hace en el día de fuerza' : 'Afinar: la mitad de las series y liviano para llegar descansado a las marcas',
+        };
+      } else {
+        const peak = at(9);
+        t = { weight: peak == null ? null : round25(peak * 0.93), reps: 1, reps_max: null, sets: 1, kind: 'amrap', note: 'Marcas: todas las reps que puedas con buena técnica (AMRAP); con eso se estima el 1RM nuevo' };
+      }
     }
 
     // Sin carga definida todavía: el texto no puede hablar de kilos concretos.
@@ -313,11 +353,13 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
 
 // ------------------------------ Textos para el alumno ------------------------------
 /** Cuánto esfuerzo pedir, en palabras (sin RPE). */
-export function effortTip(level: Level, model: Model, t: Pick<Target, 'kind'>) {
+export function effortTip(level: Level, model: Model, t: Pick<Target, 'kind'> & { reps?: number }) {
   if (t.kind === 'deload') return 'Liviano: que te sobren 4 o más reps.';
   if (t.kind === 'taper') return 'Que te queden 4 en el tanque.';
   if (t.kind === 'amrap') return 'Todas las reps que puedas, sin perder técnica.';
   if (model === 'doble') return 'Cerca del fallo: que te quede 1 en el tanque.';
+  if (model === 'bloque' && 'reps' in t && t.reps === 1) return 'Single liviano: que te queden 4 en el tanque. Es técnica, no un máximo.';
+  if (model === 'bloque' && 'reps' in t && (t.reps ?? 9) <= 5) return 'Pesado: que te quede 1 en el tanque.';
   if (level === 'principiante') return 'Que te queden 2 o 3 reps en el tanque.';
   return 'Que te queden 2 reps en el tanque.';
 }
@@ -357,7 +399,8 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   }
   if (hit) return lastWaveStep
     ? { tone: 'g', title: '¡Cerraste la ola!', text: 'Respondé el chequeo de 1 minuto en Mi plan: decide si la semana que viene descansás.' }
-    : { tone: 'g', title: '¡Cumplido! La semana que viene: más peso, menos reps', text: model === 'bloque' ? 'Seguís el bloque como está planeado.' : 'Así avanza la ola.' };
+    : model === 'bloque' ? { tone: 'g', title: '¡Cumplido! Seguís el bloque como está planeado', text: 'La semana que viene te toca lo que marca el plan para este día.' }
+    : { tone: 'g', title: '¡Cumplido! La semana que viene: más peso, menos reps', text: 'Así avanza la ola.' };
   return { tone: 'a', title: `La semana que viene repetís ${fmtW(w)} kg`, text: 'No llegaste en todas las series: seguimos con el mismo peso.' };
 }
 
@@ -375,8 +418,8 @@ export function weekGoal(level: Level, ph: Phase | undefined, weeks: number) {
   if (ph.deload) return { title: 'Semana de descarga', text: 'La mitad de las series y todo liviano. Es parte del plan: recuperás para la próxima ola.' };
   if (level === 'principiante') return { title: 'Subir de a poco', text: 'Si completás todas las reps, la semana que viene sumamos un poquito de peso. Si no llegás, repetimos el peso: no pasa nada.' };
   if (level === 'avanzado') {
-    if (ph.label === 'acumulacion') return { title: 'Bloque de volumen', text: 'Muchas series con pesos moderados: que te queden 2 en el tanque.' };
-    if (ph.label === 'intensificacion') return { title: 'Bloque de fuerza', text: 'Menos series y más peso en los básicos.' };
+    if (ph.label === 'acumulacion') return { title: 'Bloque de acumulación', text: 'Volumen alto con pesos moderados. Los básicos van 3 veces: día de hipertrofia, día de técnica (singles livianos) y día de fuerza.' };
+    if (ph.label === 'intensificacion') return { title: 'Bloque de intensificación', text: 'Menos volumen y más peso: la fuerza es la protagonista.' };
     return ph.week === weeks ? { title: 'Semana de marcas', text: 'Medimos cuánto progresaste: todas las reps que puedas con buena técnica.' } : { title: 'Afinar', text: 'Pocas reps y livianas para llegar descansado a las marcas.' };
   }
   const s = ph.step ?? 0;

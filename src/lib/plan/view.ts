@@ -1,5 +1,5 @@
 /** Ayudas de presentación del plan (sin servidor): proyección, textos cortos de cada celda. */
-import { autoIncrement, autoModel, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
+import { autoIncrement, autoModel, blockRole, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
 
 export const KIND_SHORT: Record<TargetKind, string> = {
   start: 'inicio', up: 'sube', keep: 'repite', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas',
@@ -29,7 +29,12 @@ export function modelWhy(level: Level, cfg: RexCfg) {
     case 'lineal': return `Si completa ${cfg.sets}×${cfg.rep_max} sube ${inc} kg; si no, repite el peso.`;
     case 'ola': return `Olas de 3 semanas: ${cfg.rep_max} → ${mid} → ${cfg.rep_min} reps, +${inc} kg por semana.`;
     case 'doble': return `Mismo peso sumando reps hasta ${cfg.sets}×${cfg.rep_max}; ahí sube ${inc} kg.`;
-    case 'bloque': return `Volumen, fuerza y semana de marcas (de a ${inc} kg).`;
+    case 'bloque': {
+      const r = blockRole(cfg);
+      return r === 'tec' ? `Día de técnica: singles livianos (3×1), +${inc} kg cuando toca; la anteúltima semana afina.`
+        : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación vuelve a ${cfg.rep_max} y la última semana es el test AMRAP.`
+        : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación baja a 6 y 5 reps con una serie menos.`;
+    }
     default: return 'Sin objetivos semanales: lo ajustás vos, como hasta ahora.';
   }
 }

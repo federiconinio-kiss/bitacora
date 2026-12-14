@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod/v4';
 import { TEMPLATES, templatesForPrompt } from '@/lib/templates';
-import { GUIDE_STRATEGY } from './guide';
+import { GUIDE_PLAN, GUIDE_STRATEGY } from './guide';
 import { parseWithClaude } from './claude';
 import type { Suggestion } from './suggest-types';
 
@@ -22,6 +22,9 @@ const SYSTEM = `Sos el asistente de Fede, entrenador personal. Fede arma las rut
 Escribí en español rioplatense, con voseo, claro y directo. Fede es profe: usá términos técnicos sin explicarlos. No uses el nombre del alumno.
 
 ${GUIDE_STRATEGY}
+
+${GUIDE_PLAN}
+Si sugerís el método base de la guía, recordá que el profe puede activar el plan semanal de 12 semanas para que la app maneje la progresión; mencionalo en "ajustes" cuando aplique (por ejemplo, el nivel con el que conviene activarlo).
 
 PLANTILLAS DISPONIBLES (elegí solo entre estos id)
 ${templatesForPrompt()}

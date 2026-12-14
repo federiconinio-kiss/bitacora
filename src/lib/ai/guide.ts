@@ -15,7 +15,7 @@ Principios en orden de importancia:
    - Cada músculo al menos 2 veces por semana.
    - Más allá de ~10 series duras para un músculo en la misma sesión, cada serie extra suma poco.
 3. Progresión por nivel:
-   - Principiante: progresión doble (todas las series al tope del rango con el RIR indicado → subir lo mínimo: 2,5–5 kg piernas, 1–2,5 kg el resto, y volver al piso del rango). Primeras 2–3 semanas RIR 3 en compuestos. Sin descarga planificada mientras progrese.
+   - Principiante: progresión doble (todas las series al tope del rango con el RIR indicado → subir lo mínimo: 2,5–5 kg piernas, 1–2,5 kg el resto, y volver al piso del rango). Primeras 2–3 semanas RIR 3 en compuestos. Sin descarga planificada mientras progrese. (Si la rutina tiene el plan semanal activo, manda el plan: progresión lineal con descarga reactiva.)
    - Intermedio: bloques de 5–6 semanas; días pesados subiendo carga semana a semana, días de volumen con progresión doble; +1 serie por semana a rezagados sin pasar de ~20; descarga en la última semana.
    - Avanzado: acumulación 4–5 semanas (8–15 reps, +1 serie por semana, RIR de 3 a 1) → intensificación 3–4 semanas (compuestos 5–8, RIR 1–2) → descarga. Autorregulación por RIR. Especialización: 18–22 series en el rezagado y 6–8 de mantenimiento en otros.
    - Descarga: mitad de las series, mismas cargas, RIR 3–4, cada 4–8 semanas o cuando el rendimiento cae 2–3 sesiones seguidas.
@@ -80,3 +80,16 @@ Cómo medir si funciona:
 - Adherencia: % de sesiones cumplidas por bloque; si con un método cae por debajo del 75%, no es el método para ese alumno en ese momento.
 - Señales de exceso: rendimiento que cae 2 o más sesiones seguidas, mal sueño o dolores articulares → descarga o un bloque de Heavy Duty.
 - Checklist de fin de mesociclo (motivación, sueño, rendimiento, estrés, dolores): con 2 o más "sí", descarga inmediata; tras 3 mesociclos seguidos sin descargar, descarga obligatoria.`;
+
+/**
+ * Reglas del seguimiento semanal de la app (página de Notion "Rutinas Semanales y Simulación de
+ * Progresión por Niveles"). Lo aplica src/lib/plan/engine.ts; si cambia, actualizar los dos.
+ */
+export const GUIDE_PLAN = `PLAN SEMANAL DE LA APP (seguimiento de 12 semanas)
+Cuando una rutina tiene el plan semanal activo, la app calcula sola el objetivo de cada ejercicio semana a semana con estas reglas (son las de Fede; no las contradigas ni sugieras otra forma de progresar para esos ejercicios, salvo que veas un problema concreto, y en ese caso decilo como ajuste del plan):
+- Principiante: progresión lineal. Si completa todas las series y reps, la semana siguiente sube (torso y aislamientos 1–2,5 kg; compuestos de pierna 5 kg). Si no llega, repite el peso. Dos semanas seguidas sin llegar con el mismo peso: descarga reactiva −10 % y retoma desde ahí.
+- Intermedio: los compuestos van en olas de 3 semanas (reps del tope al piso del rango: por ejemplo 10 → 8 → 6 o 12 → 10 → 8) subiendo carga cada semana; la ola siguiente arranca un poco más arriba (+2,5 kg con barra). Los aislamientos usan doble progresión (mismo peso sumando reps hasta cerrar el techo en todas las series; ahí sube y vuelve al piso; sólo cuentan las reps hechas con el peso pautado). Al cerrar cada ola el alumno responde 5 preguntas (motivación, sueño, rendimiento, estrés, molestias articulares): con 2 o más "sí" la semana 4 es descarga (mitad de las series, liviano); con 0–1 sigue con la ola siguiente; si sólo marca molestias, cambiar ejercicios pesados por variantes en máquina. Después de 9 semanas sin descarga, descarga obligatoria.
+- Avanzado: periodización en bloques de 12 semanas (6 de acumulación, 4 de intensificación, 1 para afinar con la mitad del volumen y 1 de marcas con AMRAP al ~85 % del 1RM proyectado). Los básicos (press de banca, sentadilla, peso muerto) van 3 veces por semana con DUP: día de hipertrofia (4×10 → 4×8 en acumulación, 3×6 → 3×5 en intensificación), día de técnica (singles 3×1 a RPE 6) y día de fuerza (4×5 → 4×3, y vuelve a 4×5 al pasar a intensificación). El resto de los compuestos van en olas y los aislamientos en doble progresión. En la sesión se autorregula con la primera serie: si costó más de lo pedido, −3 a 5 % en las que quedan; si sobró, +2,5 a 5 %.
+- Lo que cada alumno anota es peso y reps; el esfuerzo se le indica en palabras (cuántas reps "en el tanque"), no carga RIR ni RPE.
+- Los ejercicios en modo "manual" quedan fuera del plan y el profe los ajusta a mano.
+Al revisar una rutina con plan, evaluá si los rangos de reps, series y ejercicios encajan con estas reglas para su nivel (por ejemplo, para un avanzado: que cada básico tenga su día de hipertrofia, técnica y fuerza; para olas, un rango de unas 4 reps).`;
