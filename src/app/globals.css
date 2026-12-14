@@ -434,7 +434,7 @@ html.vv-reflow .tabbar, html.vv-reflow .rest-timer, html.vv-reflow .active-worko
 @media (max-width: 560px) { .plan-prog { grid-template-columns: minmax(0, 1fr) 100px; } .plan-prog .why { grid-column: 1 / -1; } }
 .plan-peek { display: flex; gap: 4px; flex-wrap: wrap; grid-column: 1 / -1; }
 .plan-peek span { font: .74rem var(--f-type); border-radius: 5px; padding: 2px 7px; white-space: nowrap; }
-.k-start, .k-up { background: #dcecdf; color: #1d5a35; } .k-reps { background: #dfe6f3; color: var(--ink); }
+.k-start, .k-up, .k-hold { background: #dcecdf; color: #1d5a35; } .k-reps { background: #dfe6f3; color: var(--ink); }
 .k-keep, .k-repeat { background: #f7e7c6; color: #7a4f10; } .k-deload, .k-taper { background: #e6e2da; color: #4b4840; }
 .k-amrap { background: #f6d6d2; color: #8c2a20; } .k-miss { background: #f6d6d2; color: #8c2a20; } .k-plan { background: transparent; color: var(--ink); border: 1.5px dashed var(--ink); }
 .plan-table td, .plan-table th { white-space: nowrap; }

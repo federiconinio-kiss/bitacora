@@ -2,7 +2,7 @@
 import { autoIncrement, autoModel, blockRole, isBasic, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
 
 export const KIND_SHORT: Record<TargetKind, string> = {
-  start: 'inicio', up: 'sube', keep: 'repite', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas',
+  start: 'inicio', up: 'sube', keep: 'repite', hold: 'mantiene', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas',
 };
 
 /** Texto compacto para una celda: "52,5 kg" + "3×8". */

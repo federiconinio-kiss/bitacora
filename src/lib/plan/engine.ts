@@ -14,7 +14,8 @@
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
 export type Model = 'lineal' | 'ola' | 'doble' | 'bloque' | 'manual';
 export type ExKind = 'compuesto' | 'aislamiento' | 'otro';
-export type TargetKind = 'start' | 'up' | 'keep' | 'reps' | 'repeat' | 'deload' | 'taper' | 'amrap';
+/** keep = repite porque no llegó; hold = el plan mantiene el peso a propósito (no es un fallo). */
+export type TargetKind = 'start' | 'up' | 'keep' | 'hold' | 'reps' | 'repeat' | 'deload' | 'taper' | 'amrap';
 
 export interface Target {
   weight: number | null;
@@ -119,7 +120,7 @@ const BLOCK_OFF: Record<BlockRole, number[]> = {
 /** Día de hipertrofia de un básico: % sobre la carga inicial (acumulación 4×10→4×8, intensificación pesada 5→4→3→3 reps). */
 const HIP_PCT = [0, 0.03, 0.06, 0.06, 0.09, 0.12, 0.235, 0.27, 0.31, 0.35];
 /** Compuestos secundarios del avanzado: saltos acumulados (piernas y remos con barra suben más rápido; mancuernas, más lento). */
-const SEC_OFF = { fast: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10], mid: [0, 1, 1, 2, 2, 3, 4, 4, 5, 6], slow: [0, 0, 1, 1, 1, 2, 3, 3, 4, 4] };
+const SEC_OFF = { fast: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10], mid: [0, 1, 1, 2, 2, 3, 4, 4, 5, 6], slow: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4] };
 const secPace = (e: ExInfo): keyof typeof SEC_OFF =>
   e.equipment === 'Mancuernas' ? 'slow' : isLower(e) || (e.equipment === 'Barra' && e.muscle_group === 'Espalda') ? 'fast' : 'mid';
 export const isBasic = (e: ExInfo) => BASICS.test(e.name);
@@ -331,9 +332,15 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         }
         const w = at(i);
         const accR = Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2));
+        // Secundarios que no suben todas las semanas: la semana que sube el peso hace 1 rep menos que el techo
+        // y la que mantiene el peso suma esa rep (nunca mismo peso con menos reps).
+        const paced = role === 'sec' && secPace(cfg.exercise) !== 'fast';
+        const secAcc = !paced ? accR
+          : k > 1 && prev && w === (prev.weight ?? null) && i < 6 && idxOf(k - 1) < 6 ? Math.min(cfg.rep_max, prev.reps + 1)
+          : Math.max(cfg.rep_min, cfg.rep_max - 1);
         const r = role === 'tec' ? 1
           : role === 'hip' ? (i < 6 ? accR : Math.min(cfg.rep_max, [5, 4, 3, 3][i - 6]))
-          : role === 'sec' ? (i < 6 ? accR : secReps)
+          : role === 'sec' ? (i < 6 ? secAcc : secReps)
           : Math.max(1, cfg.rep_max - [0, 0, 0, 1, 1, 2, 0, 1, 2, 2][i]);
         const sets = role === 'sec' && i >= 6 ? secSets : cfg.sets;
         const pw = prev?.weight ?? null;
@@ -343,13 +350,15 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           : po && po.status === 'missed' && w === pw ? 'repeat'
           : po && po.status === 'fail' && w === pw ? 'keep'
           : w != null && pw != null && w > pw ? 'up'
-          : w != null && pw != null && w < pw ? 'start' : 'keep';
+          : w != null && pw != null && w < pw ? 'start'
+          : r > (prev.reps ?? r) ? 'reps' : 'hold';
         const why = kind === 'repeat' ? 'no se hizo la semana pasada: repite el peso'
           : kind === 'keep' && po?.status === 'fail' ? 'no completó la semana pasada: repite el peso'
           : i === 6 && idxOf(k - 1) === 5 && role !== 'fue' && role !== 'tec' ? `pasa a series pesadas de ${r} reps${kind === 'up' ? `, +${fmtW((w ?? 0) - (pw ?? 0))} kg` : ''}`
           : kind === 'up' ? `+${fmtW((w ?? 0) - (pw ?? 0))} kg`
           : kind === 'start' && prev ? 'arranca el bloque de fuerza: menos peso y más reps que la semana pasada'
-          : kind === 'keep' ? 'mismo peso, consolidá' : 'semana 1';
+          : kind === 'reps' ? `mismo peso, +${r - (prev?.reps ?? r)} rep`
+          : kind === 'hold' ? 'el plan mantiene el peso esta semana: consolidá' : 'semana 1';
         t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}` };
       } else if (k === N && amrapHere) {
         const peak = at(9);
@@ -374,7 +383,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
     }
 
     // Sin carga definida todavía: el texto no puede hablar de kilos concretos.
-    if (t.weight == null && (t.kind === 'up' || t.kind === 'keep' || t.kind === 'reps')) {
+    if (t.weight == null && (t.kind === 'up' || t.kind === 'keep' || t.kind === 'hold' || t.kind === 'reps')) {
       t = { ...t, note: t.kind === 'up' ? `+${fmtW(model === 'ola' && (ph?.step ?? 1) === 0 ? winc : inc)} kg sobre la carga que usó` : 'Sigue con la carga que usó' };
     }
     // Lo fijado (semanas pasadas o editado por el profe) manda sobre lo calculado.
