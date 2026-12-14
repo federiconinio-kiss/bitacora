@@ -89,9 +89,22 @@ export default async function StudentHome() {
       </Link>
     );
   };
-  // Orden pensado para el alumno: primero lo que entrena hoy, después su plan y el resto de la semana; lo menos urgente al final.
+  // Orden pensado para el alumno: arriba un resumen compacto del plan y objetivo, después lo que entrena hoy y el resto de la semana.
   const todayDays = routine.days.filter((d) => d.day_of_week === wd);
   const otherDays = routine.days.filter((d) => d.day_of_week !== wd);
+
+  // Objetivo completo con PDF: va dentro del resumen desplegable (o solo, si no hay plan).
+  const objective = (
+    <div className="plan-obj">
+      <p className="type" style={{ margin: 0 }}>{routine.name} · desde {fmtDate(routine.start_date)}</p>
+      <h2 className="h-hand" style={{ margin: '6px 0' }}>Objetivo</h2>
+      <p className="ink" style={{ fontSize: '1.6rem', margin: 0, whiteSpace: 'pre-line', lineHeight: 1.2 }}>{routine.goal || '—'}</p>
+      {routine.notes && <p style={{ whiteSpace: 'pre-line', marginBottom: 0 }}>{routine.notes}</p>}
+      <div style={{ marginTop: 10 }}>
+        <PdfButton kind="routine" label="Descargar rutina (PDF)" data={{ routine, studentName: me.full_name || me.email, planTargets: plan?.targets ?? [], checkins: plan?.checkins.map((c) => ({ week: c.week, answers: c.answers })) ?? [] }} />
+      </div>
+    </div>
+  );
 
   return (
     <div className="stack-lg">
@@ -103,6 +116,10 @@ export default async function StudentHome() {
         <h1 className="h-hand">¡Hola{firstName ? `, ${firstName}` : ''}!</h1>
       </div>
 
+      {plan
+        ? <PlanCard plan={plan} doneWeeks={doneWeeks} routine={routine} objective={routine.goal?.trim() || null}>{objective}</PlanCard>
+        : <section className="sheet">{objective}</section>}
+
       {todayDays.length > 0
         ? <div className="stack-lg">{todayDays.map(dayCard)}</div>
         : <p className="notice small" style={{ margin: 0 }}>Hoy no tenés entrenamiento en la rutina. Si querés adelantar, elegí un día de abajo.</p>}
@@ -113,7 +130,6 @@ export default async function StudentHome() {
         </div>
       )}
       {plan && plan.checkinWeek && <CheckinForm routineId={routine.id} week={plan.checkinWeek} />}
-      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} routine={routine} />}
 
       {otherDays.length > 0 && (
         <div className="stack-lg" style={{ marginTop: 8 }}>
@@ -128,16 +144,6 @@ export default async function StudentHome() {
         </Link>
       )}
 
-      <section className="sheet tilt-l">
-        <span className="tape" />
-        <p className="type" style={{ margin: 0 }}>{routine.name} · desde {fmtDate(routine.start_date)}</p>
-        <h2 className="h-hand" style={{ margin: '6px 0' }}>Objetivo</h2>
-        <p className="ink" style={{ fontSize: '1.6rem', margin: 0, whiteSpace: 'pre-line', lineHeight: 1.2 }}>{routine.goal || '—'}</p>
-        {routine.notes && <p style={{ whiteSpace: 'pre-line', marginBottom: 0 }}>{routine.notes}</p>}
-        <div style={{ marginTop: 10 }}>
-          <PdfButton kind="routine" label="Descargar rutina (PDF)" data={{ routine, studentName: me.full_name || me.email, planTargets: plan?.targets ?? [], checkins: plan?.checkins.map((c) => ({ week: c.week, answers: c.answers })) ?? [] }} />
-        </div>
-      </section>
 
       <PushToggle compact />
     </div>

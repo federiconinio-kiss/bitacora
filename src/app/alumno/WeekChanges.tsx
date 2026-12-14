@@ -39,7 +39,7 @@ function why(prev: Target, t: Target, dir: Dir, source: 'auto' | 'trainer', mode
  * Cierre de semana dentro de "Mi plan": qué cambia esta semana respecto de la anterior.
  * Muestra primero lo que no sube (con el motivo) y deja el resto plegado, para no abrumar.
  */
-export default function WeekChanges({ plan, routine }: { plan: PlanView; routine: FullRoutine }) {
+export default function WeekChanges({ plan, routine, fold = false }: { plan: PlanView; routine: FullRoutine; fold?: boolean }) {
   const c = plan.current;
   const now = plan.forWeek(c), before = plan.forWeek(c - 1);
   const rexes = routine.days.flatMap((d) => d.exercises.map((e) => ({ id: e.id, name: e.exercise.name, day: d.title, inc: incrementOf(plan.level, e) })));
@@ -79,10 +79,8 @@ export default function WeekChanges({ plan, routine }: { plan: PlanView; routine
     </li>
   );
 
-  return (
-    <div className="wk" aria-labelledby="wk-h">
-      <p className="type" style={{ margin: 0 }}>Cierre de la semana {c - 1}</p>
-      <p id="wk-h" className="ink wk-title">{title}</p>
+  const body = (
+    <>
       {sub && <p style={{ margin: '2px 0 0' }}>{sub}</p>}
       {!deloadWeek && notable.length > 0 && <ul className="wk-list">{notable.map(Row)}</ul>}
       {rest.length > 0 && (
@@ -91,6 +89,24 @@ export default function WeekChanges({ plan, routine }: { plan: PlanView; routine
           <ul className="wk-list">{rest.map(Row)}</ul>
         </details>
       )}
+    </>
+  );
+  // Plegado: una línea de aviso en el resumen del inicio; al tocarla se ven los cambios.
+  if (fold)
+    return (
+      <details className="wk wk-fold">
+        <summary>
+          <span className="type">Cierre de la semana {c - 1}</span>
+          <span className="wk-fold-line"><b className="wk-title">✨ {title}</b> <span className="linkish">ver cambios</span></span>
+        </summary>
+        {body}
+      </details>
+    );
+  return (
+    <div className="wk" aria-labelledby="wk-h">
+      <p className="type" style={{ margin: 0 }}>Cierre de la semana {c - 1}</p>
+      <p id="wk-h" className="ink wk-title">{title}</p>
+      {body}
     </div>
   );
 }
