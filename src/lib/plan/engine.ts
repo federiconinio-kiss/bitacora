@@ -44,7 +44,19 @@ export interface LogLite { set_number: number; reps: number | null; weight: numb
 
 export type Status = 'hit' | 'fail' | 'missed';
 /** total = reps hechas con el peso pautado (o más); light = series hechas con menos peso (no suman). */
-export interface Outcome { status: Status; weight: number | null; total: number; reps: number[]; light?: number; bySet?: Record<number, number> }
+export interface Outcome {
+  status: Status; weight: number | null; total: number; reps: number[]; light?: number; bySet?: Record<number, number>;
+  /** Lineal y ola: si cumplió usando más peso que el pautado, el peso más bajo de esas series (la ola sigue desde ahí). */
+  eff?: number | null;
+}
+/** 1RM estimado (Epley): sirve para comparar series con distinto peso y reps. */
+const e1 = (w: number, r: number) => w * (1 + r / 30);
+/**
+ * ¿Esta serie cumple el objetivo? Con el peso pautado (o más) y las reps pedidas; en lineal y ola también vale
+ * una serie con más peso y algunas reps menos si el esfuerzo equivale o supera al pedido (mismo 1RM estimado o más).
+ */
+const setOk = (model: Model, tw: number, need: number, w: number, r: number) =>
+  w >= tw - 0.01 && (r >= need || ((model === 'lineal' || model === 'ola') && w > tw + 0.01 && e1(w, r) >= e1(tw, need) - 0.01));
 
 /**
  * Reps sumadas respecto de la semana anterior, serie por serie y sólo con el peso pautado:
@@ -191,9 +203,11 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   const need = model === 'doble' && t.kind !== 'deload' ? (t.reps_max ?? t.reps) : t.reps;
   const ref = t.weight ?? weight;
   const atW = done.filter((l) => Number(l.weight ?? 0) >= ref - 0.01);
-  const ok = atW.filter((l) => (l.reps ?? 0) >= need).length;
+  const okSets = atW.filter((l) => setOk(model, ref, need, Number(l.weight ?? 0), l.reps ?? 0));
+  const hit = okSets.length >= t.sets;
+  const minW = hit ? Math.min(...okSets.slice().sort((a, b) => Number(b.weight ?? 0) - Number(a.weight ?? 0)).slice(0, t.sets).map((l) => Number(l.weight ?? 0))) : null;
   return {
-    status: ok >= t.sets ? 'hit' : 'fail', weight, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
+    status: hit ? 'hit' : 'fail', weight, eff: t.weight != null && minW != null && minW > t.weight + 0.01 ? minW : null, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
     reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
   };
 }
@@ -302,6 +316,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           lineBack = null;
         }
         else if (po!.status === 'hit' && slow && inc < 5 && prev.kind === 'up') { failW = null; t = { ...prev, weight: w, kind: 'hold', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite una semana para que cueste menos y después sube (ya se trabó dos veces)` }; }
+        else if (po!.status === 'hit' && po!.eff != null) { failW = null; t = { ...prev, weight: po!.eff + incNow, kind: 'up', note: `Superó ${prev.sets}×${prev.reps} con ${fmtW(po!.eff)} kg (le tocaban ${fmtW(w)}): sigue desde ahí, +${fmtW(incNow)} kg` }; }
         else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + incNow, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(incNow)} kg` }; }
         else if (failW != null && w != null && Math.abs(failW - w) < 0.01) {
           failW = null; stalls++; lineBack = w;
@@ -341,6 +356,9 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         }
       }
     } else if (model === 'ola') {
+      // Si la semana pasada cumplió con más peso que el pautado, la ola entera se corre a ese peso (no vuelve atrás).
+      const lift = po?.status === 'hit' && po.eff != null && prev?.weight != null && prev.kind !== 'deload' ? po.eff - prev.weight : 0;
+      if (lift > 0 && waveStart != null) waveStart += lift;
       const reps = [cfg.rep_max, mid(cfg.rep_max, cfg.rep_min), cfg.rep_min];
       const step = ph?.step ?? (level === 'principiante' ? (k - 1) % 3 : (k - 1) % 4);
       if (!prev) { t = { weight: cfg.target_weight, reps: reps[0], reps_max: null, sets: cfg.sets, kind: 'start', note: 'Ola 1, semana liviana' }; }
@@ -353,9 +371,10 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const w = waveStart == null ? null : waveClean ? waveStart + winc : waveStart;
         t = { weight: w, reps: reps[0], reps_max: null, sets: cfg.sets, kind: waveClean ? 'up' : 'keep', note: waveClean ? `Ola ${ph.wave}: arranca ${fmtW(winc)} kg más arriba que la anterior` : `Ola ${ph.wave}: arranca con el mismo peso de la ola anterior, un 5–10 % por debajo de donde se trabó${inc >= 5 ? `; desde ahora sube de a ${fmtW(inc / 2)} kg` : ''}` };
       } else {
-        const w = base(prev, po);
+        const w = lift > 0 ? po!.eff! : base(prev, po);
         const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
-        if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up', note: `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps` };
+        if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up',
+          note: lift > 0 ? `Superó lo pautado con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): la ola sigue desde ahí, +${fmtW(incNow)} kg y ${reps[step]} reps` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps` };
         else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
@@ -509,13 +528,21 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
     : { tone: 'i', title: 'Día de marcas', text: 'Hacé todas las reps que puedas y anotalas.' };
   if (done.length < t.sets) return null;
   const need = model === 'doble' ? (t.reps_max ?? t.reps) : t.reps;
-  const hit = done.slice(0, t.sets).every((x) => x.r >= need && x.w >= (t.weight ?? 0) - 0.01);
+  const okSets = done.filter((x) => setOk(model, t.weight ?? 0, need, x.w, x.r));
+  const hit = okSets.length >= t.sets;
+  // Cumplió con más peso que el pautado: la semana que viene sigue desde el peso más bajo de esas series.
+  const eff = hit && t.weight != null && (model === 'lineal' || model === 'ola')
+    ? Math.min(...okSets.sort((a, b) => b.w - a.w).slice(0, t.sets).map((x) => x.w)) : null;
+  const more = eff != null && eff > (t.weight ?? 0) + 0.01
+    ? { tone: 'g', title: `¡Cumplido, y con más peso! Seguís desde ${fmtW(eff)} kg`, text: `Te pedía ${t.sets}×${t.reps} con ${fmtW(t.weight)} kg y lo superaste. La semana que viene el plan arranca desde ${fmtW(eff)} kg, no vuelve atrás.` }
+    : null;
   // Sólo suman las reps hechas con el peso pautado (o más).
   const atW = done.filter((x) => x.w >= (t.weight ?? 0) - 0.01);
   const total = atW.reduce((s, x) => s + x.r, 0);
   const light = done.length - atW.length;
   const w = t.weight ?? Math.max(...done.map((x) => x.w));
   const inc = 0; void inc;
+  if (more && !lastWaveStep) return more;
   if (model === 'lineal') {
     if (hit) return { tone: 'g', title: '¡Superado! La semana que viene sube el peso', text: `Completaste ${t.sets}×${t.reps} con ${fmtW(w)} kg.` };
     if (t.kind === 'keep') return { tone: 'r', title: 'La semana que viene: descarga −10 %', text: `Segunda semana sin llegar a ${t.reps} con ${fmtW(w)} kg. Bajamos un poco para recuperar y a la semana siguiente volvés a ${fmtW(w)} kg.` };

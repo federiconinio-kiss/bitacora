@@ -99,10 +99,11 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
         goal === 'fuerza'
           ? 'Objetivo fuerza: Helms usa los mismos saltos que en hipertrofia. Lo que cambia es la rutina: días de volumen, técnica y fuerza con reps más bajas en los básicos.'
           : 'Objetivo hipertrofia: la mayoría de las series en 6–12 reps; la progresión es la misma que en fuerza.',
+        'Si usa más peso que el pautado y cumple (o hace alguna rep menos, pero con un esfuerzo equivalente: mismo 1RM estimado o más), la semana siguiente sigue desde el peso más bajo que usó en esas series: no vuelve atrás.',
         'La proyección supone que completa cada semana; en doble progresión, que suma 1 rep por serie por semana.',
       ],
       alumno: [
-        'Si completás todas las series y reps, la semana que viene sube un poco el peso (2,5 o 5 kg).',
+        'Si completás todas las series y reps, la semana que viene sube un poco el peso (2,5 o 5 kg). Si usaste más peso del pedido y te salió, seguimos desde ese peso.',
         'Si no llegás, repetís el mismo peso. Si te trabás dos semanas, bajamos un 10 % y después volvés a intentar ese peso.',
         'En algunos ejercicios chicos primero sumás reps y recién después sube el peso.',
       ],
@@ -114,6 +115,7 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
         'Compuestos: olas de 3 semanas. Cada semana sube la carga (+2,5 kg; +5 kg en sentadilla, peso muerto, bisagras y prensa) y baja 1 rep (2 si el rango es de 8 reps o más). La ola siguiente arranca por encima de la anterior.',
         'Al cerrar cada ola el alumno responde el chequeo de 5 preguntas: con 2 o más "sí" la 4.ª semana es descarga (la carga más liviana de la ola, las reps más bajas y 2/3 de las series). Sin respuesta, se proyecta descarga. A las 9 semanas sin descargar, descarga sí o sí.',
         'Si una ola no cierra, la siguiente arranca entre un 5 y un 10 % abajo y sube con saltos más chicos.',
+        'Si usa más peso que el pautado y cumple (o hace alguna rep menos con un esfuerzo equivalente: mismo 1RM estimado o más), toda la ola se corre a ese peso: la semana siguiente sube desde ahí y no vuelve atrás. Ej.: pedía 3×10 con 60 y hizo 10, 10 y 8 con 65, 65 y 70 → la semana 2 es 3×8 con 67,5.',
         'Aislamientos: doble progresión (suma reps con el mismo peso hasta el techo del rango en todas las series; ahí sube lo mínimo).',
         goal === 'fuerza'
           ? 'Objetivo fuerza: las olas van en todos los básicos, con rangos de 3–5 o 4–6 y un día de técnica liviano. La lógica de la ola es la misma.'
@@ -121,7 +123,7 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
         'La proyección supone que completa cada semana; en doble progresión, que suma 1 rep por serie por semana.',
       ],
       alumno: [
-        'Trabajás en olas de 3 semanas: cada semana un poco más de peso y una o dos reps menos.',
+        'Trabajás en olas de 3 semanas: cada semana un poco más de peso y una o dos reps menos. Si usaste más peso del pedido y te salió, la ola sigue desde ese peso.',
         'Al terminar la ola respondés 5 preguntas; si hace falta, la semana siguiente es liviana para recuperar. La ola que sigue arranca más arriba.',
         'En los ejercicios chicos primero sumás reps y después sube el peso.',
       ],
