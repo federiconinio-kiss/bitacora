@@ -54,6 +54,45 @@ export default async function StudentHome() {
       </div>
     );
 
+  const dayCard = (d: (typeof routine.days)[number]) => {
+    const ids = new Set(d.exercises.map((e) => e.id));
+    const doneDates = new Set(logs.filter((l) => ids.has(l.routine_exercise_id)).map((l) => l.performed_on));
+    const isToday = d.day_of_week === wd;
+    const exDoneToday = new Set(logs.filter((l) => ids.has(l.routine_exercise_id) && l.performed_on === today).map((l) => l.routine_exercise_id));
+    return (
+      <Link key={d.id} href={`/alumno/dia/${d.id}`} className={`day-card ${isToday ? 'today' : ''}`}>
+        <span className="day-tab">{d.day_of_week ? DAYS[d.day_of_week - 1] : 'Libre'}{isToday && ' · hoy'}</span>
+        <div className="sheet">
+          <div className="row between">
+            <h2 className="h-hand">{d.title}</h2>
+            {doneDates.size > 0 && <span className="stamp green" style={{ fontSize: '.8rem' }}>Hecho</span>}
+          </div>
+          <ol style={{ margin: '8px 0 0', paddingLeft: 22 }}>
+            {d.exercises.map((e) => (
+              <li key={e.id} style={{ lineHeight: '32px' }}>
+                {e.exercise.name}{' '}
+                <span className="type" style={{ whiteSpace: 'nowrap' }}>
+                  {weekTargets[e.id] ? targetText(weekTargets[e.id].t) : `${e.sets}×${e.rep_min}–${e.rep_max}${e.target_weight != null ? ` · ${fmtKg(e.target_weight)}` : ' · carga a elegir'}`}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {isToday && d.exercises.length > 0 && (
+            <div className="row" style={{ marginTop: 10 }}>
+              <div className="progress-dots" aria-label={`${exDoneToday.size} de ${d.exercises.length} ejercicios cargados hoy`}>
+                {d.exercises.map((e) => <i key={e.id} className={exDoneToday.has(e.id) ? 'on' : ''} />)}
+              </div>
+              <span className="note-hand">{exDoneToday.size ? '¡Seguí así!' : '¡A entrenar!'} →</span>
+            </div>
+          )}
+        </div>
+      </Link>
+    );
+  };
+  // Orden pensado para el alumno: primero lo que entrena hoy, después su plan y el resto de la semana; lo menos urgente al final.
+  const todayDays = routine.days.filter((d) => d.day_of_week === wd);
+  const otherDays = routine.days.filter((d) => d.day_of_week !== wd);
+
   return (
     <div className="stack-lg">
       <ApprovedCelebration
@@ -64,7 +103,30 @@ export default async function StudentHome() {
         <h1 className="h-hand">¡Hola{firstName ? `, ${firstName}` : ''}!</h1>
       </div>
 
-      <PushToggle compact />
+      {todayDays.length > 0
+        ? <div className="stack-lg">{todayDays.map(dayCard)}</div>
+        : <p className="notice small" style={{ margin: 0 }}>Hoy no tenés entrenamiento en la rutina. Si querés adelantar, elegí un día de abajo.</p>}
+
+      {pending.length > 0 && (
+        <div className="postit" role="status">
+          <b>Esperando a tu profe:</b> llegaste al tope del rango en {pending.map((p) => exName.get(p.routine_exercise_id)).join(', ')}. Te avisamos cuando apruebe la subida de carga.
+        </div>
+      )}
+      {plan && plan.checkinWeek && <CheckinForm routineId={routine.id} week={plan.checkinWeek} />}
+      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} routine={routine} />}
+
+      {otherDays.length > 0 && (
+        <div className="stack-lg" style={{ marginTop: 8 }}>
+          {todayDays.length > 0 && <h2 className="h-hand" style={{ margin: 0 }}>El resto de la semana</h2>}
+          {otherDays.map(dayCard)}
+        </div>
+      )}
+
+      {measDue && (
+        <Link href="/alumno/perfil#medir" className="notice amber" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+          📏 {lastMeas ? `Pasaron ${daysBetween(lastMeas.measured_on, today)} días desde tu última medición.` : 'Todavía no cargaste tus medidas.'} <u>Cargar medidas</u>
+        </Link>
+      )}
 
       <section className="sheet tilt-l">
         <span className="tape" />
@@ -77,57 +139,7 @@ export default async function StudentHome() {
         </div>
       </section>
 
-      {plan && plan.checkinWeek && <CheckinForm routineId={routine.id} week={plan.checkinWeek} />}
-      {plan && <PlanCard plan={plan} doneWeeks={doneWeeks} routine={routine} />}
-
-      {pending.length > 0 && (
-        <div className="postit" role="status">
-          <b>Esperando a tu profe:</b> llegaste al tope del rango en {pending.map((p) => exName.get(p.routine_exercise_id)).join(', ')}. Te avisamos cuando apruebe la subida de carga.
-        </div>
-      )}
-      {measDue && (
-        <Link href="/alumno/perfil#medir" className="notice amber" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
-          📏 {lastMeas ? `Pasaron ${daysBetween(lastMeas.measured_on, today)} días desde tu última medición.` : 'Todavía no cargaste tus medidas.'} <u>Cargar medidas</u>
-        </Link>
-      )}
-
-      <div className="stack-lg" style={{ marginTop: 8 }}>
-        {routine.days.map((d) => {
-          const ids = new Set(d.exercises.map((e) => e.id));
-          const doneDates = new Set(logs.filter((l) => ids.has(l.routine_exercise_id)).map((l) => l.performed_on));
-          const isToday = d.day_of_week === wd;
-          const exDoneToday = new Set(logs.filter((l) => ids.has(l.routine_exercise_id) && l.performed_on === today).map((l) => l.routine_exercise_id));
-          return (
-            <Link key={d.id} href={`/alumno/dia/${d.id}`} className={`day-card ${isToday ? 'today' : ''}`}>
-              <span className="day-tab">{d.day_of_week ? DAYS[d.day_of_week - 1] : 'Libre'}{isToday && ' · hoy'}</span>
-              <div className="sheet">
-                <div className="row between">
-                  <h2 className="h-hand">{d.title}</h2>
-                  {doneDates.size > 0 && <span className="stamp green" style={{ fontSize: '.8rem' }}>Hecho</span>}
-                </div>
-                <ol style={{ margin: '8px 0 0', paddingLeft: 22 }}>
-                  {d.exercises.map((e) => (
-                    <li key={e.id} style={{ lineHeight: '32px' }}>
-                      {e.exercise.name}{' '}
-                      <span className="type" style={{ whiteSpace: 'nowrap' }}>
-                        {weekTargets[e.id] ? targetText(weekTargets[e.id].t) : `${e.sets}×${e.rep_min}–${e.rep_max}${e.target_weight != null ? ` · ${fmtKg(e.target_weight)}` : ' · carga a elegir'}`}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {isToday && d.exercises.length > 0 && (
-                  <div className="row" style={{ marginTop: 10 }}>
-                    <div className="progress-dots" aria-label={`${exDoneToday.size} de ${d.exercises.length} ejercicios cargados hoy`}>
-                      {d.exercises.map((e) => <i key={e.id} className={exDoneToday.has(e.id) ? 'on' : ''} />)}
-                    </div>
-                    <span className="note-hand">{exDoneToday.size ? '¡Seguí así!' : '¡A entrenar!'} →</span>
-                  </div>
-                )}
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      <PushToggle compact />
     </div>
   );
 }

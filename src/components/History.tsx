@@ -94,7 +94,8 @@ function gainText(pts: Point[]) {
   return d > 0 ? `+${kg(d)} kg en ${wk} ${wk === 1 ? 'semana' : 'semanas'}` : null;
 }
 
-export function TrainingHistory({ routine, logs, next }: { routine: FullRoutine; logs: SetLog[]; next?: Record<string, NextTarget> }) {
+/** `simple` (vista del alumno): sólo peso máximo; volumen, reps y 1RM estimado quedan para el profe. */
+export function TrainingHistory({ routine, logs, next, simple }: { routine: FullRoutine; logs: SetLog[]; next?: Record<string, NextTarget>; simple?: boolean }) {
   const [metric, setMetric] = useState<Metric>('peso');
   const [dayId, setDayId] = useState<string>('all');
   const [openTable, setOpenTable] = useState<string | null>(null);
@@ -111,14 +112,15 @@ export function TrainingHistory({ routine, logs, next }: { routine: FullRoutine;
             <button key={d.id} className={`chip ${dayId === d.id ? 'on' : ''}`} onClick={() => setDayId(d.id)}>{d.title}</button>
           ))}
         </div>
-        <div className="chips" role="tablist" aria-label="Métrica">
+        {!simple && <div className="chips" role="tablist" aria-label="Métrica">
           {METRICS.map((x) => (
             <button key={x.key} className={`chip ${metric === x.key ? 'on' : ''}`} onClick={() => setMetric(x.key)}>
               {x.label}{x.key === 'e1rm' ? ' ⓘ' : ''}
             </button>
           ))}
-        </div>
+        </div>}
         {showE1 && <E1rmExplainer />}
+        {simple && <p className="small muted" style={{ margin: 0 }}>El peso más alto que usaste cada semana. El punto punteado es lo que te toca.</p>}
       </div>
 
       {days.map((d) => (

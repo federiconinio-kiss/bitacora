@@ -17,7 +17,7 @@ export default function HistoryTabs({ routine, logs, measurements, sessions, exe
       {tab === 'dia' ? (
         <DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} />
       ) : tab === 'ent' ? (
-        routine ? <TrainingHistory routine={routine} logs={logs} next={next} /> : <div className="sheet plain empty">Sin rutina publicada.</div>
+        routine ? <TrainingHistory routine={routine} logs={logs} next={next} simple /> : <div className="sheet plain empty">Sin rutina publicada.</div>
       ) : (
         <MeasurementsHistory items={measurements} />
       )}
