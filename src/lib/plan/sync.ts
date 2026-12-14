@@ -59,7 +59,10 @@ export async function syncPlan(routineId: string, { force = false, rebuild = fal
     // Con `rebuild` (el profe cambió la rutina) se recalcula también lo aprobado que todavía no se entrenó.
     const trainedIn = new Set(((lg ?? []) as { routine_exercise_id: string; exercise_id: string; performed_on: string }[])
       .filter((l) => l.routine_exercise_id === rex.id && l.exercise_id === rex.exercise_id).map((l) => weekOf(r.plan_start, l.performed_on)));
-    const isFixed = (t: WeekTarget) => t.source === 'trainer' || t.week < c || (t.week === c && trainedIn.has(c)) || (!rebuild && approved.has(t.week));
+    // Aprobar la semana que viene no congela lo propuesto por la app: hasta que esa semana empiece se sigue
+    // ajustando con lo que el alumno haga en la actual (las ediciones del profe sí quedan fijas siempre).
+    const isFixed = (t: WeekTarget) => t.source === 'trainer' || t.week < c || (t.week === c && trainedIn.has(c))
+      || (!rebuild && approved.has(t.week) && t.week <= c);
     for (const t of mine) if (isFixed(t)) fixed[t.week] = toTarget(t);
     // Series del ejercicio principal (los reemplazos no cuentan para la progresión).
     const byWeek = new Map<number, LogLite[]>();

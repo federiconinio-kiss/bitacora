@@ -68,6 +68,8 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
   const rexes = routine.days.flatMap((d) => d.exercises);
   const approvedNext = !!pw(next)?.approved_at;
   const editedNext = plan.targets.filter((t) => t.week === next && t.source === 'trainer').length;
+  // Ejercicios que todavía no hizo esta semana: su semana siguiente se sigue ajustando aunque la apruebes.
+  const pendingNow = c >= 1 && next === c + 1 ? rexes.filter((e) => !(actual.get(`${e.id}:${c}`) ?? []).some((l) => l.exercise_id === e.exercise_id)).length : 0;
 
   return (
     <div className="stack-lg">
@@ -87,6 +89,7 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
               <div className="small muted">
                 {approvedNext ? (pw(next)?.auto_approved ? 'Se aprobó sola a las 48 h.' : 'Aprobada por vos.') : 'La app la propone con lo que anotó el alumno. Revisala y aprobala (si no, se aprueba sola a las 48 h de empezar).'}
                 {editedNext > 0 && ` ${editedNext} objetivo${editedNext > 1 ? 's' : ''} editado${editedNext > 1 ? 's' : ''} por vos.`}
+                {pendingNow > 0 && ` Le faltan ${pendingNow} ejercicio${pendingNow > 1 ? 's' : ''} esta semana: lo que propone la app se sigue ajustando con lo que haga, aunque apruebes. Lo que editaste vos queda fijo.`}
               </div>
             </div>
             {approvedNext
