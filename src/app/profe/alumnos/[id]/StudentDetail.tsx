@@ -15,6 +15,8 @@ import { MeasurementsHistory, TrainingHistory } from '@/components/History';
 import DailyLog from '@/components/DailyLog';
 import PdfButton from '@/components/PdfButton';
 import { IconBack } from '@/components/Icons';
+import Modal from '@/components/Modal';
+import RoutineView from '@/components/RoutineView';
 import { deleteStudent, sendAccessEmail, setStudentActive, setTempPassword } from '../../actions';
 
 type Tab = 'seguimiento' | 'rutinas' | 'historial' | 'nutricion' | 'datos';
@@ -28,6 +30,7 @@ export default function StudentDetail({ student, routines, logs, measurements, i
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<FullRoutine | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const lastLog = logs.length ? logs[logs.length - 1].performed_on : null;
   const lastMeas = measurements.length ? measurements[measurements.length - 1] : null;
@@ -140,14 +143,15 @@ export default function StudentDetail({ student, routines, logs, measurements, i
             {routines.map((r, i) => (
               <article key={r.id} className={`sheet ${i % 2 ? 'tilt-r' : 'tilt-l'}`}>
                 <div className="row between wrap">
-                  <h2 className="h-hand">{r.name}</h2>
+                  <h2 className="h-hand"><button className="link-btn" onClick={() => setViewing(r)}>{r.name}</button></h2>
                   {r.published ? <span className="stamp green" style={{ fontSize: '.8rem' }}>Publicada</span> : <span className="tag amber">borrador</span>}
                 </div>
                 <p className="type" style={{ margin: '4px 0' }}>Desde {fmtDate(r.start_date, { day: 'numeric', month: 'short', year: 'numeric' })} · {r.days.length} días · {r.days.reduce((s, d) => s + d.exercises.length, 0)} ejercicios</p>
                 {r.goal && <p className="ink" style={{ fontSize: '1.35rem', margin: '6px 0' }}>{r.goal}</p>}
                 <p className="small muted" style={{ margin: 0 }}>{r.days.map((d) => d.title).join(' · ')}</p>
                 <div className="row wrap" style={{ marginTop: 12 }}>
-                  <Link className="btn sm primary" href={`/profe/rutinas/${r.id}`}>Editar</Link>
+                  <button className="btn sm primary" onClick={() => setViewing(r)}>Ver</button>
+                  <Link className="btn sm" href={`/profe/rutinas/${r.id}`}>Editar</Link>
                   <button className="btn sm" disabled={busy} onClick={() => duplicate(r)}>Duplicar</button>
                   <PdfButton kind="routine" label="PDF" data={{ routine: r, studentName: student.full_name || student.email, planTargets: plan && plan.routineId === r.id ? plan.targets : [], checkins: plan && plan.routineId === r.id ? plan.checkins.map((c) => ({ week: c.week, answers: c.answers })) : [] }} />
                   <button className="btn sm ghost" style={{ color: 'var(--red)' }} disabled={busy} onClick={() => removeRoutine(r)}>Borrar</button>
@@ -156,6 +160,17 @@ export default function StudentDetail({ student, routines, logs, measurements, i
             ))}
           </div>
         </div>
+      )}
+
+      {viewing && (
+        <Modal title={viewing.name} wide onClose={() => setViewing(null)}>
+          <RoutineView routine={viewing} />
+          <div className="row wrap" style={{ marginTop: 14 }}>
+            <Link className="btn primary" href={`/profe/rutinas/${viewing.id}`}>Editar</Link>
+            <PdfButton kind="routine" label="PDF" data={{ routine: viewing, studentName: student.full_name || student.email, planTargets: plan && plan.routineId === viewing.id ? plan.targets : [], checkins: plan && plan.routineId === viewing.id ? plan.checkins.map((c) => ({ week: c.week, answers: c.answers })) : [] }} />
+            <button className="btn ghost" onClick={() => setViewing(null)}>Cerrar</button>
+          </div>
+        </Modal>
       )}
 
       {tab === 'nutricion' && (

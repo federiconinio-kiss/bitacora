@@ -537,3 +537,11 @@ button.plan-wk { border: 0; padding: 0; cursor: pointer; font: 700 .72rem var(--
 .ss-join { align-self: center; font-family: var(--f-type); font-size: .85rem; color: var(--ink); padding: 4px 10px; margin: 4px 0; border-left: 2px dashed var(--ink-soft); }
 .rest-chip.off { cursor: default; border-style: solid; color: var(--ink); }
 .sets tr.next-up td { background: var(--highlight); }
+
+/* ---------- Rutina en modo lectura ---------- */
+.link-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
+.rv-day { border-top: 1.5px solid var(--graphite); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.rv-ex { padding: 2px 0; }
+.rv-ss { border-left: 4px solid var(--ink-soft); padding-left: 8px; }
+.rv-ss-tag { color: var(--ink); margin-bottom: 2px; }
+.rv-notes summary { cursor: pointer; }
