@@ -130,8 +130,8 @@ export function autoIncrement(model: Model, e: ExInfo): number {
 export const modelOf = (level: Level, r: Pick<RexCfg, 'progression' | 'exercise'>) => r.progression ?? autoModel(level, r.exercise);
 export const incrementOf = (level: Level, r: Pick<RexCfg, 'progression' | 'increment' | 'exercise'>) =>
   Number(r.increment ?? autoIncrement(modelOf(level, r), r.exercise));
-/** Cuánto arranca más arriba la ola siguiente: la mitad del salto (con mancuernas, el salto entero). */
-const waveInc = (e: ExInfo, inc: number) => (e.equipment === 'Mancuernas' ? inc : Math.min(inc, Math.max(2.5, inc / 2)));
+/** Cuánto arranca más arriba la ola siguiente (Helms): el salto entero sobre la semana 1 de la ola anterior; después de trabarse, la mitad. */
+const waveInc = (inc: number, stalls: number) => (stalls > 0 && inc >= 5 ? inc / 2 : inc);
 
 /**
  * Semana del bloque del avanzado: 0–5 acumulación, 6–9 intensificación (si dura 3 semanas: 6, 8, 9); -1 = otra fase.
@@ -296,7 +296,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
   const model = modelOf(level, cfg);
   if (model === 'manual') return null;
   const inc = incrementOf(level, cfg);
-  const winc = waveInc(cfg.exercise, inc);
+  let winc = waveInc(inc, 0);
   const out: Target[] = [];
   const res = (k: number, t: Target): Outcome => outcomes[k] ?? (t.proj != null
     ? { status: t.proj >= (t.reps_max ?? t.reps) ? 'hit' : 'fail', weight: t.weight, total: t.proj * t.sets, reps: [] }
@@ -353,7 +353,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         t = { weight: w == null ? null : rnd(w * (test ? 0.85 : 0.9)), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'taper',
           note: test ? 'Semana de marcas: mantenimiento moderado, que te queden 2 en el tanque' : 'Afinar: la mitad de las series con un peso parecido (se baja el volumen, no la intensidad)' };
       } else if (ph?.deload && adv) t = { weight: cur(), reps: cfg.rep_min, reps_max: null, sets: Math.max(1, Math.round((advSets(cfg.sets, 5) * 2) / 3)), kind: 'deload', note: 'Descarga entre bloques: 2/3 de las series, mismo peso y reps al piso del rango' };
-      else if (ph?.deload) t = { weight: cur(), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
+      else if (ph?.deload) t = { weight: cur(), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: 2/3 de las series en el piso del rango, mismo peso' };
       else {
         const ref = lastReal() ?? { t: prev, o: po!, k: k - 1 };
         const w = dbase(ref.t, ref.o);
@@ -382,10 +382,11 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       if (!prev) { t = { weight: cfg.target_weight, reps: reps[0], reps_max: null, sets: cfg.sets, kind: 'start', note: 'Ola 1, semana liviana' }; }
       else if (step === 3) {
         if (po && po.status !== 'hit') waveClean = false;
-        t = { weight: waveStart, reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
+        t = { weight: waveStart, reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: 2/3 de las series, las reps más bajas y el peso de la semana 1 de la ola' };
       } else if (step === 0) {
         if (po && prev.kind !== 'deload' && po.status !== 'hit') waveClean = false;
         if (!waveClean) stalls++;
+        winc = waveInc(inc, stalls);
         const w = waveStart == null ? null : waveClean ? waveStart + winc : waveStart;
         t = { weight: w, reps: reps[0], reps_max: null, sets: cfg.sets, kind: waveClean ? 'up' : 'keep', note: waveClean ? `Ola ${ph.wave}: arranca ${fmtW(winc)} kg más arriba que la anterior` : `Ola ${ph.wave}: arranca con el mismo peso de la ola anterior, un 5–10 % por debajo de donde se trabó${inc >= 5 ? `; desde ahora sube de a ${fmtW(inc / 2)} kg` : ''}` };
       } else {
@@ -427,7 +428,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       };
       const tested = role === 'fue'
         || (role === 'hip' && !!peers && !peers.some((o) => o !== cfg && o.exercise.name === cfg.exercise.name && blockRole(o) === 'fue'))
-        || (goal === 'hipertrofia' && role === 'sec' && TESTED_SEC.test(cfg.exercise.name));
+        || (goal === 'hipertrofia' && role === 'sec' && TESTED_SEC.test(cfg.exercise.name)
+          && !(peers ?? []).some((o) => o !== cfg && o.exercise.name === cfg.exercise.name && o.rep_max < cfg.rep_max)); // un solo AMRAP: en su día más pesado
       const e1rm = (iw: number) => { const w = at(iw); return w == null ? null : w * (1 + (repsAt(iw) + 1) / 30); }; // dejando ~1 en el tanque
       const i = idxOf(k);
       if (ph?.label === 'descarga') {
