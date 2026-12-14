@@ -132,8 +132,9 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
     profe: [
       'Acumulación (semanas 1–6): volumen alto y pesos moderados. Los básicos (sentadilla, banca, peso muerto) pueden ir 3 veces: día de hipertrofia (sube ~3 % por semana y baja 1 rep cada 2 semanas), día de técnica (singles livianos, +2,5 kg) y día de fuerza (+2,5 kg por semana, las reps bajan de a poco).',
       'Los demás compuestos suben el peso a un ritmo según el ejercicio y suman 1 rep las semanas que no sube. Los aislamientos van en doble progresión.',
-      'Al terminar la acumulación, chequeo: con 2 o más "sí" (o sin responder) la semana 7 es descarga: 2/3 de las series y un 5 % menos.',
-      `Intensificación (4 semanas, 3 si hubo descarga): más peso y menos reps cada semana (${fz ? 'fuerza de 5 a 2 reps' : 'hipertrofia de ~10 a 6 reps'}). Los secundarios con 4 series o más bajan una.`,
+      'Series (igual para fuerza e hipertrofia): Helms sube el volumen de 12 a 22 series por grupo en la acumulación y lo baja a 18, 18, 15 y 12 en la intensificación. Como la app no agrega días, lo hace en cada ejercicio: las series de la rutina son las de la semana 1, +1 en la semana 3 y +1 en la 5 (un ejercicio de 3 series: 3, 3, 4, 4, 5, 5); en la intensificación, 4, 4, 3, 3.',
+      'Al terminar la acumulación, chequeo: con 2 o más "sí" (o sin responder) la semana 7 es descarga: 2/3 de las series de la semana 6 y un 5 % menos.',
+      `Intensificación (4 semanas, 3 si hubo descarga): más peso y menos reps cada semana (${fz ? 'fuerza de 5 a 2 reps' : 'hipertrofia de ~10 a 6 reps'}), con menos series.`,
       fz
         ? 'Semana 11, afinar: la mitad de las series, 1–3 reps con las cargas de las últimas semanas (el volumen baja, la intensidad no).'
         : 'Semana 11, afinar: la mitad de las series con pesos un 5–10 % por debajo y las mismas reps.',
@@ -143,8 +144,8 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
       'En la sesión, después de la primera serie el alumno marca cómo le salió: sobrado (+2,5 % en las que quedan), justo (igual) o al límite (−5 %).',
     ],
     alumno: [
-      'Primero un bloque de volumen: muchas series con pesos moderados que suben de a poco.',
-      'Después un bloque de intensidad: cada semana más peso y menos reps.',
+      'Primero un bloque de volumen: pesos moderados que suben de a poco y, cada dos semanas, una serie más por ejercicio.',
+      'Después un bloque de intensidad: cada semana más peso y menos reps, y las series vuelven a bajar.',
       fz
         ? 'Al final, una semana más liviana para llegar fresco y la prueba de tu máximo (1RM).'
         : 'Al final, una semana más liviana y una de marcas: una serie con todas las reps que puedas para medir cuánto progresaste.',

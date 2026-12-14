@@ -305,7 +305,7 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
                 ) : e.target_source === 'student' ? (
                   <p className="type" style={{ margin: '4px 0 0', color: 'var(--amber)' }}>Carga inicial elegida por el alumno{e.target_set_on ? ` el ${fmtDate(e.target_set_on)}` : ''}. Si la cambiás, queda la tuya.</p>
                 ) : null}
-                {r.plan_level && <RexPlan level={r.plan_level} rex={e} weeks={r.plan_weeks ?? 12} onSave={(f) => saveRex(d.id, e, f)} />}
+                {r.plan_level && <RexPlan level={r.plan_level} goal={r.plan_goal ?? 'hipertrofia'} rex={e} weeks={r.plan_weeks ?? 12} onSave={(f) => saveRex(d.id, e, f)} />}
                 <input className="input" style={{ fontSize: '1.25rem', marginTop: 6 }} placeholder="Nota técnica para el alumno (opcional)" defaultValue={e.notes}
                   onBlur={(ev) => ev.target.value !== e.notes && saveRex(d.id, e, { notes: ev.target.value })} />
                 <div className="swap">

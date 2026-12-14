@@ -179,7 +179,7 @@ function addDays(iso: string, n: number) {
 }
 
 /** Fila de progresión de un ejercicio dentro del armado (sólo con el plan activo). */
-export function RexPlan({ level, rex, weeks, onSave }: { level: Level; rex: Rex; weeks: number; onSave: (f: { progression?: Model | null; increment?: number | null }) => void }) {
+export function RexPlan({ level, goal, rex, weeks, onSave }: { level: Level; goal?: Goal; rex: Rex; weeks: number; onSave: (f: { progression?: Model | null; increment?: number | null }) => void }) {
   const cfg = cfgOf(rex);
   const phases = useMemo(() => projectedPhases(level, weeks), [level, weeks]);
   const peek = project(level, cfg, phases, Math.min(4, weeks));
@@ -204,7 +204,7 @@ export function RexPlan({ level, rex, weeks, onSave }: { level: Level; rex: Rex;
             }} />
         </div>
       ) : <span />}
-      <p className="type why" style={{ margin: 0 }}>{modelWhy(level, cfg)}</p>
+      <p className="type why" style={{ margin: 0 }}>{modelWhy(level, cfg, goal)}</p>
       {peek && (
         <div className="plan-peek" aria-label="Primeras 4 semanas">
           {peek.map((t, i) => { const c = cellParts(t); return <span key={i} className={`k-${t.kind}`} title={t.note}>S{i + 1} {c.w} · {c.scheme}</span>; })}

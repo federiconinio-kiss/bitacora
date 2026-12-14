@@ -112,6 +112,27 @@ export const incrementOf = (level: Level, r: Pick<RexCfg, 'progression' | 'incre
 const waveInc = (e: ExInfo, inc: number) => (e.equipment === 'Mancuernas' ? inc : Math.min(inc, Math.max(2.5, inc / 2)));
 
 /**
+ * Semana del bloque del avanzado: 0–5 acumulación, 6–9 intensificación (si dura 3 semanas: 6, 8, 9); -1 = otra fase.
+ */
+export function blockIdx(phases: Phase[], k: number) {
+  const accW = phases.filter((p) => p.label === 'acumulacion').map((p) => p.week);
+  const intW = phases.filter((p) => p.label === 'intensificacion').map((p) => p.week);
+  const a = accW.indexOf(k);
+  if (a >= 0) return Math.floor((a * 6) / accW.length);
+  const b = intW.indexOf(k);
+  if (b >= 0) return intW.length <= 1 ? 9 : 6 + Math.round((b * 3) / (intW.length - 1));
+  return -1;
+}
+/**
+ * Series del avanzado (Helms, igual para fuerza e hipertrofia): la acumulación sube el volumen semana a semana
+ * (12 → 22 series por grupo) y la intensificación lo baja (18, 18, 15, 12). Como la app no agrega días, la suba va
+ * en las series de cada ejercicio: las de la rutina son las de la semana 1, +1 en la 3.ª y +1 en la 5.ª de la
+ * acumulación; en intensificación, +1, +1, base, base.
+ */
+const ADV_SETS = [0, 0, 1, 1, 2, 2, 1, 1, 0, 0];
+export const advSets = (base: number, i: number) => (i < 0 ? base : base + ADV_SETS[Math.min(i, 9)]);
+
+/**
  * Rol de un básico de avanzado según su rango de reps: singles = técnica, hasta 6 = fuerza, más = hipertrofia.
  * Así el mismo ejercicio en tres días distintos progresa como pide la guía (día A, B y C).
  */
@@ -289,10 +310,10 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else { failW = w; t = { ...prev, weight: w, kind: 'keep', note: `No completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite el peso` }; }
       }
     } else if (model === 'doble') {
-      // Avanzado: en intensificación los aislamientos no bajan reps, sólo una serie menos (si tenían 4 o más);
+      // Avanzado: los aislamientos no bajan reps en intensificación; las series siguen el volumen del bloque (advSets);
       // la anteúltima semana afina (mitad de series, ~70 % del peso) y la última es mantenimiento moderado (~88 %).
       const adv = level === 'avanzado' && ph != null;
-      const setsNow = adv && ph!.label === 'intensificacion' && cfg.sets >= 4 ? cfg.sets - 1 : cfg.sets;
+      const setsNow = adv ? advSets(cfg.sets, blockIdx(phases, k)) : cfg.sets;
       const cur = () => (lastReal() ? base(lastReal()!.t, lastReal()!.o) : base(prev, po));
       const rnd = (x: number) => (inc >= 2.5 ? round25(x) : inc >= 1 ? Math.round(x) : roundW(x));
       if (!prev) t = { weight: cfg.target_weight, reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow, kind: 'start', note: 'Semana 1' };
@@ -300,13 +321,14 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const w = cur(), test = k === phases.length;
         t = { weight: w == null ? null : rnd(w * (test ? 0.85 : 0.9)), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'taper',
           note: test ? 'Semana de marcas: mantenimiento moderado, que te queden 2 en el tanque' : 'Afinar: la mitad de las series con un peso parecido (se baja el volumen, no la intensidad)' };
-      } else if (ph?.deload) t = { weight: lastReal() ? base(lastReal()!.t, lastReal()!.o) : base(prev, po), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
+      } else if (ph?.deload && adv) t = { weight: lastReal() ? base(lastReal()!.t, lastReal()!.o) : base(prev, po), reps: cfg.rep_min, reps_max: null, sets: Math.max(1, Math.round((advSets(cfg.sets, 5) * 2) / 3)), kind: 'deload', note: 'Descarga entre bloques: 2/3 de las series, mismo peso y reps al piso del rango' };
+      else if (ph?.deload) t = { weight: lastReal() ? base(lastReal()!.t, lastReal()!.o) : base(prev, po), reps: cfg.rep_min, reps_max: null, sets: half(cfg.sets), kind: 'deload', note: 'Semana de descarga: la mitad de las series, liviano' };
       else {
         const ref = lastReal() ?? { t: prev, o: po!, k: k - 1 };
         const w = base(ref.t, ref.o);
         const prevReal = { reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow };
         if (ref.o.status === 'missed') t = { ...prevReal, weight: w, kind: 'repeat', note: 'No se hizo la semana pasada: repite' };
-        else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${cfg.sets}×${cfg.rep_max} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
+        else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${ref.t.sets}×${cfg.rep_max} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
         else {
           const before = reals.length >= 2 ? reals[reals.length - 2] : null;
           const same = before && before.o.status !== 'missed' && base(before.t, before.o) === w;
@@ -314,8 +336,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           const light = ref.o.light ?? 0;
           const lightTxt = light ? ` (bajó el peso en ${light} serie${light > 1 ? 's' : ''}: esas reps no cuentan)` : '';
           t = more > 0
-            ? { ...prevReal, weight: w, kind: 'reps', note: `Sumó ${more} rep${more > 1 ? 's' : ''} con ${fmtW(w)} kg${lightTxt}: sigue con ese peso hasta cerrar ${cfg.sets}×${cfg.rep_max}` }
-            : { ...prevReal, weight: w, kind: 'keep', note: `${light ? `Bajó el peso en ${light} serie${light > 1 ? 's' : ''}` : 'No sumó reps'}: sigue con ${fmtW(w)} kg hasta cerrar ${cfg.sets}×${cfg.rep_max}` };
+            ? { ...prevReal, weight: w, kind: 'reps', note: `Sumó ${more} rep${more > 1 ? 's' : ''} con ${fmtW(w)} kg${lightTxt}: sigue con ese peso hasta cerrar ${setsNow}×${cfg.rep_max}` }
+            : { ...prevReal, weight: w, kind: 'keep', note: `${light ? `Bajó el peso en ${light} serie${light > 1 ? 's' : ''}` : 'No sumó reps'}: sigue con ${fmtW(w)} kg hasta cerrar ${setsNow}×${cfg.rep_max}` };
         }
       }
     } else if (model === 'ola') {
@@ -339,16 +361,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
     } else {
       // Bloques del avanzado (Helms, objetivo hipertrofia): acumulación, [descarga], intensificación, afinar y marcas.
       const N = phases.length;
-      const accW = phases.filter((p) => p.label === 'acumulacion').map((p) => p.week);
-      const intW = phases.filter((p) => p.label === 'intensificacion').map((p) => p.week);
-      // Índice 0–5 en acumulación y 6–9 en intensificación (si dura 3 semanas: 6, 8, 9). -1 = otra fase.
-      const idxOf = (kk: number) => {
-        const a = accW.indexOf(kk);
-        if (a >= 0) return Math.floor((a * 6) / accW.length);
-        const b = intW.indexOf(kk);
-        if (b >= 0) return intW.length <= 1 ? 9 : 6 + Math.round((b * 3) / (intW.length - 1));
-        return -1;
-      };
+      const idxOf = (kk: number) => blockIdx(phases, kk);
       const w0 = cfg.target_weight ?? outcomes[1]?.weight ?? null;
       const basic = isBasic(cfg.exercise);
       // Básicos: cada día progresa distinto según su rango (hipertrofia, técnica o fuerza). Secundarios: un solo esquema.
@@ -359,9 +372,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       const at = (i: number) => (w0 == null ? null
         : role === 'hip' ? round25(w0 * (1 + HIP_PCT[Math.min(i, 9)])) - inc * lag
         : w0 + inc * (offAt(i) - lag));
-      // Secundarios en intensificación: menos reps (8–10 → 6, 6–8 → 5, 10–12 → 8) bajando de a una, y una serie menos si eran 4+ de 8+ reps.
+      // Secundarios en intensificación: menos reps (8–10 → 6, 6–8 → 5, 10–12 → 8) bajando de a una.
       const secReps = cfg.rep_min >= 6 ? Math.max(cfg.rep_min - 2, Math.ceil(cfg.rep_min * 0.7)) : cfg.rep_min;
-      const secSets = cfg.sets >= 4 && cfg.rep_max >= 8 ? cfg.sets - 1 : cfg.sets;
       const repsAt = (i: number, prevT?: Target, w?: number | null) => {
         if (role === 'tec') return 1;
         if (role === 'hip') return i < 6 ? Math.max(cfg.rep_min, cfg.rep_max - Math.floor(i / 2)) : Math.max(1, cfg.rep_max - HIP_INT_DROP[i - 6]);
@@ -395,7 +407,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         }
         const w = at(i);
         const r = repsAt(i, prev, w);
-        const sets = role === 'sec' && i >= 6 ? secSets : cfg.sets;
+        const sets = advSets(cfg.sets, i);
         const pw = prev?.weight ?? null;
         const phaseName = i < 6 ? 'Acumulación' : 'Intensificación';
         const dayName = role === 'hip' ? 'día de hipertrofia' : role === 'tec' ? 'día de técnica' : role === 'fue' ? 'día de fuerza' : 'compuesto secundario';
@@ -414,7 +426,9 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           : kind === 'start' && prev ? `${r} reps con un poco menos de peso que la semana pasada; sube semana a semana`
           : kind === 'reps' ? `mismo peso, +${r - (prev?.reps ?? r)} rep`
           : kind === 'hold' ? 'el plan mantiene el peso esta semana: consolidá' : 'semana 1';
-        t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}` };
+        const ps = prev && prev.kind !== 'deload' ? prev.sets : null;
+        const setsTxt = ps != null && sets !== ps ? (sets > ps ? ` · +${sets - ps} serie (sube el volumen del bloque)` : ` · ${sets - ps} serie (baja el volumen mientras sube la carga)`) : '';
+        t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}${setsTxt}` };
       } else if (k === N && tested && goal === 'fuerza') {
         // Fuerza (Helms): prueba de 1RM al final de la semana, después de singles livianos en los días anteriores.
         const m = e1rm(9);
