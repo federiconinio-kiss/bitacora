@@ -36,6 +36,8 @@ export interface Routine {
   /** Lunes de la semana 1 del plan. */
   plan_start?: string | null;
   plan_weeks?: number;
+  /** Objetivo del plan (Helms): hipertrofia o fuerza. */
+  plan_goal?: 'hipertrofia' | 'fuerza';
   created_at: string;
   updated_at: string;
 }

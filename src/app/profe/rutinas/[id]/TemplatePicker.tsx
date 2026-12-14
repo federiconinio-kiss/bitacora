@@ -6,14 +6,21 @@ import { DAYS } from '@/lib/utils';
 import Modal from '@/components/Modal';
 import { METHOD_LABELS, TEMPLATES, templateById, templateSets, type RoutineTemplate } from '@/lib/templates';
 import type { Suggestion } from '@/lib/ai/suggest-types';
+import type { Goal } from '@/lib/plan/engine';
+import { GOALS, HELMS, HELMS_TEMPLATES } from '@/lib/helms';
+import HelmsCard from '@/components/HelmsCard';
 
 const fmtRest = (s: number) => (s < 30 ? 'sin descanso' : s % 60 === 0 ? `${s / 60}′` : `${+(s / 60).toFixed(1)}′`);
 
-export default function TemplatePicker({ routineId, level, hasDays, onApply, onClose }: {
-  routineId: string; level: Level | null; hasDays: boolean;
-  onApply: (t: RoutineTemplate, withOptional: boolean) => Promise<void>; onClose: () => void;
+export default function TemplatePicker({ routineId, level, goal: goal0, hasDays, onApply, onGoal, onClose }: {
+  routineId: string; level: Level | null; goal: Goal; hasDays: boolean;
+  onApply: (t: RoutineTemplate, withOptional: boolean) => Promise<void>;
+  /** Al usar una plantilla recomendada por Helms, el objetivo del plan pasa a ser el de la plantilla. */
+  onGoal?: (g: Goal) => Promise<void>;
+  onClose: () => void;
 }) {
   const [lv, setLv] = useState<Level | 'todos'>(level ?? 'todos');
+  const [goal, setGoal] = useState<Goal>(goal0);
   const [days, setDays] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [optional, setOptional] = useState<Record<string, boolean>>({});
@@ -33,7 +40,12 @@ export default function TemplatePicker({ routineId, level, hasDays, onApply, onC
     } catch { /* sin storage */ }
   }, [routineId]);
 
-  const list = useMemo(() => TEMPLATES.filter((t) => (lv === 'todos' || t.levels.includes(lv)) && (days == null || t.daysPerWeek === days)), [lv, days]);
+  const list = useMemo(() => {
+    const l = TEMPLATES.filter((t) => (lv === 'todos' || t.levels.includes(lv)) && (days == null || t.daysPerWeek === days));
+    // Primero la que recomienda Helms para el objetivo y nivel elegidos.
+    const rec = lv === 'todos' ? null : HELMS[goal][lv].plantilla;
+    return rec ? [...l.filter((t) => t.id === rec), ...l.filter((t) => t.id !== rec)] : l;
+  }, [lv, days, goal]);
   const suggested = sug ? templateById(sug.plantilla) : null;
   const alt = sug?.alternativa ? templateById(sug.alternativa) : null;
 
@@ -61,11 +73,16 @@ export default function TemplatePicker({ routineId, level, hasDays, onApply, onC
     const n = t.days.filter((d) => withOpt || !d.optional).length;
     if (hasDays && !confirm(`La rutina ya tiene días. Se agregan los ${n} días de “${t.name}” a continuación. ¿Seguimos?`)) return;
     setBusy(t.id);
-    try { await onApply(t, withOpt); } finally { setBusy(null); }
+    try {
+      await onApply(t, withOpt);
+      const g = HELMS_TEMPLATES[t.id];
+      if (g && onGoal && g !== goal0) await onGoal(g);
+    } finally { setBusy(null); }
   }
 
   function show(id: string) {
-    setLv('todos'); setDays(null); setOpen(id);
+    if (lv !== 'todos' && !templateById(id)?.levels.includes(lv)) setLv('todos');
+    setDays(null); setOpen(id);
     setTimeout(() => document.getElementById(`tpl-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 
@@ -114,6 +131,9 @@ export default function TemplatePicker({ routineId, level, hasDays, onApply, onC
         </section>
 
         <div className="stack" style={{ gap: 8 }}>
+          <div className="chips" role="radiogroup" aria-label="Objetivo">
+            {GOALS.map((g) => <button key={g.key} type="button" className={`chip ${goal === g.key ? 'on' : ''}`} onClick={() => setGoal(g.key)}>Objetivo: {g.label}</button>)}
+          </div>
           <div className="chips" role="radiogroup" aria-label="Nivel">
             <button type="button" className={`chip ${lv === 'todos' ? 'on' : ''}`} onClick={() => setLv('todos')}>Todos los niveles</button>
             {LEVELS.map((l) => <button key={l.key} type="button" className={`chip ${lv === l.key ? 'on' : ''}`} onClick={() => setLv(l.key)}>{l.label}</button>)}
@@ -124,6 +144,10 @@ export default function TemplatePicker({ routineId, level, hasDays, onApply, onC
           </div>
         </div>
 
+        {lv === 'todos'
+          ? <p className="small muted" style={{ margin: 0 }}>Elegí un nivel para ver qué recomienda Eric Helms para el objetivo de {goal === 'fuerza' ? 'fuerza' : 'hipertrofia'}.</p>
+          : <HelmsCard level={lv} goal={goal} onTemplate={(id) => show(id)} />}
+
         {list.length === 0 && <p className="muted">No hay plantillas con ese filtro.</p>}
         {list.map((t) => {
           const isOpen = open === t.id;
@@ -133,6 +157,7 @@ export default function TemplatePicker({ routineId, level, hasDays, onApply, onC
               <div className="row wrap" style={{ gap: 8 }}>
                 <b className="grow" style={{ fontSize: '1.3rem', minWidth: 200 }}>{t.name}</b>
                 {sug?.plantilla === t.id && <span className="stamp green">Sugerida</span>}
+                {HELMS_TEMPLATES[t.id] && <span className="stamp helms" title="Cumple las pautas de The Muscle & Strength Pyramid para su objetivo y nivel">Recomendada por Helms · {HELMS_TEMPLATES[t.id] === 'fuerza' ? 'fuerza' : 'hipertrofia'}</span>}
                 <span className="chip" style={{ cursor: 'default' }}>{METHOD_LABELS[t.method]}</span>
                 <span className="chip" style={{ cursor: 'default' }}>{t.levels.map((l) => LEVELS.find((x) => x.key === l)!.label).join(' · ')}</span>
               </div>

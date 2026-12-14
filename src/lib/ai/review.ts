@@ -137,7 +137,7 @@ export function describeRoutine(r: FullRoutine) {
   const lines: string[] = [];
   lines.push(`Rutina: "${r.name}" — ${r.days.length} días por semana.`);
   if (r.notes) lines.push(`Indicaciones generales del profe: ${r.notes}`);
-  if (r.plan_level) lines.push(`Plan semanal ACTIVO: nivel ${r.plan_level}, ${r.plan_weeks ?? 12} semanas. La progresión de cada ejercicio la calcula la app con las reglas del plan (salvo los marcados "manual").`);
+  if (r.plan_level) lines.push(`Plan semanal ACTIVO: nivel ${r.plan_level}, objetivo ${r.plan_goal ?? 'hipertrofia'}, ${r.plan_weeks ?? 12} semanas. La progresión de cada ejercicio la calcula la app con las reglas del plan (salvo los marcados "manual").`);
   else lines.push('Plan semanal: no activo (la progresión la maneja el profe con doble progresión y pedidos de subida).');
   r.days.forEach((d, i) => {
     lines.push('');

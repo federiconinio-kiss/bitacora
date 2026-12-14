@@ -1,14 +1,14 @@
 /** Ayudas de presentación del plan (sin servidor): proyección, textos cortos de cada celda. */
-import { autoIncrement, autoModel, blockRole, isBasic, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
+import { autoIncrement, autoModel, blockRole, isBasic, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Goal, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
 
 export const KIND_SHORT: Record<TargetKind, string> = {
-  start: 'inicio', up: 'sube', keep: 'repite', hold: 'mantiene', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas',
+  start: 'inicio', up: 'sube', keep: 'repite', hold: 'mantiene', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas', max: '1RM',
 };
 
 /** Texto compacto para una celda: "52,5 kg" + "3×8". */
 export function cellParts(t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets' | 'kind' | 'proj'>) {
   const w = t.weight == null ? 'a elegir' : `${fmtW(t.weight)} kg`;
-  const scheme = t.kind === 'amrap' ? 'máx. reps' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
+  const scheme = t.kind === 'amrap' ? 'máx. reps' : t.kind === 'max' ? 'prueba 1RM' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
   return { w, scheme };
 }
 
@@ -16,8 +16,8 @@ export function cellParts(t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets
 export const projectedPhases = (level: Level, weeks: number): Phase[] => computePhases(level, weeks, level !== 'principiante', []);
 
 /** Proyección asumiendo que completa todo. null = ejercicio manual. */
-export function project(level: Level, cfg: RexCfg, phases: Phase[], upto = phases.length, peers?: RexCfg[]) {
-  return simulate({ level, cfg, phases, upto, assume: 'realistic', peers });
+export function project(level: Level, cfg: RexCfg, phases: Phase[], upto = phases.length, peers?: RexCfg[], goal?: Goal) {
+  return simulate({ level, cfg, phases, upto, assume: 'realistic', peers, goal });
 }
 
 /** Explicación en una línea de cómo progresa un ejercicio. */

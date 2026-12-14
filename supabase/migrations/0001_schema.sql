@@ -969,7 +969,9 @@ update public.exercises set kind = case
 alter table public.routines
   add column if not exists plan_level text check (plan_level in ('principiante','intermedio','avanzado')),
   add column if not exists plan_start date,
-  add column if not exists plan_weeks int not null default 12 check (plan_weeks between 4 and 24);
+  add column if not exists plan_weeks int not null default 12 check (plan_weeks between 4 and 24),
+  -- Objetivo del plan: define la receta de progresión (Helms) y la semana de marcas.
+  add column if not exists plan_goal text not null default 'hipertrofia' check (plan_goal in ('hipertrofia','fuerza'));
 
 -- Cómo progresa cada ejercicio (vacío = automático según nivel y tipo) y de a cuánto sube.
 alter table public.routine_exercises

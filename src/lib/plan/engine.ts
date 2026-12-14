@@ -12,10 +12,12 @@
  */
 
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
+export type Goal = 'hipertrofia' | 'fuerza';
+export const GOAL_LABEL: Record<Goal, string> = { hipertrofia: 'Hipertrofia / estética', fuerza: 'Fuerza' };
 export type Model = 'lineal' | 'ola' | 'doble' | 'bloque' | 'manual';
 export type ExKind = 'compuesto' | 'aislamiento' | 'otro';
 /** keep = repite porque no llegó; hold = el plan mantiene el peso a propósito (no es un fallo). */
-export type TargetKind = 'start' | 'up' | 'keep' | 'hold' | 'reps' | 'repeat' | 'deload' | 'taper' | 'amrap';
+export type TargetKind = 'start' | 'up' | 'keep' | 'hold' | 'reps' | 'repeat' | 'deload' | 'taper' | 'amrap' | 'max';
 
 export interface Target {
   weight: number | null;
@@ -83,7 +85,10 @@ const isLower = (e: ExInfo) => LOWER.has(e.muscle_group) || /peso muerto|rack pu
 export function autoModel(level: Level, e: ExInfo): Model {
   const k = exKind(e);
   if (k === 'otro') return 'manual';
-  if (level === 'principiante') return 'lineal';
+  // Helms (Guía de inicio, resumen de progresiones): compuestos del principiante lineal; sus aislamientos, ondulante;
+  // aislamientos de intermedio y avanzado, doble progresión. Con mancuernas el salto mínimo (2 kg sobre 8–12 kg) es
+  // demasiado grande para subir cada semana: ahí el libro indica doble progresión.
+  if (level === 'principiante') return k !== 'aislamiento' ? 'lineal' : e.equipment === 'Mancuernas' ? 'doble' : 'ola';
   if (k === 'aislamiento') return 'doble';
   if (level === 'avanzado') return 'bloque';
   return 'ola';
@@ -95,7 +100,7 @@ export function autoIncrement(model: Model, e: ExInfo): number {
   if (model === 'doble') return db ? 2 : 2.5;
   if (model === 'lineal') return db ? (iso ? 1 : 2) : iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   // Helms (intermedio, hipertrofia): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto.
-  if (model === 'ola') return db ? 2 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
+  if (model === 'ola') return db ? 2 : !iso && isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   if (model === 'bloque') return BASICS.test(e.name) ? 2.5 : db ? 2 : isLower(e) && e.equipment !== 'Barra' && e.equipment !== 'Polea' ? 5 : 2.5;
   return 2.5;
 }
@@ -232,10 +237,12 @@ export interface SimInput {
   assume?: 'hit' | 'realistic';
   /** Los demás ejercicios de la rutina: en el avanzado, si un básico no tiene día de fuerza, el test AMRAP va en su día de hipertrofia. */
   peers?: Pick<RexCfg, 'rep_max' | 'exercise'>[];
+  /** Objetivo del plan (Helms). Por defecto hipertrofia. */
+  goal?: Goal;
 }
 
 /** Objetivos de las semanas 1..upto. Devuelve null para ejercicios manuales. */
-export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, assume = 'hit', peers }: SimInput): Target[] | null {
+export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, assume = 'hit', peers, goal = 'hipertrofia' }: SimInput): Target[] | null {
   const model = modelOf(level, cfg);
   if (model === 'manual') return null;
   const inc = incrementOf(level, cfg);
@@ -313,7 +320,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       }
     } else if (model === 'ola') {
       const reps = [cfg.rep_max, mid(cfg.rep_max, cfg.rep_min), cfg.rep_min];
-      const step = ph?.step ?? (k - 1) % 4;
+      const step = ph?.step ?? (level === 'principiante' ? (k - 1) % 3 : (k - 1) % 4);
       if (!prev) { t = { weight: cfg.target_weight, reps: reps[0], reps_max: null, sets: cfg.sets, kind: 'start', note: 'Ola 1, semana liviana' }; }
       else if (step === 3) {
         if (po && po.status !== 'hit') waveClean = false;
@@ -371,7 +378,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       };
       const tested = role === 'fue'
         || (role === 'hip' && !!peers && !peers.some((o) => o !== cfg && o.exercise.name === cfg.exercise.name && blockRole(o) === 'fue'))
-        || (role === 'sec' && TESTED_SEC.test(cfg.exercise.name));
+        || (goal === 'hipertrofia' && role === 'sec' && TESTED_SEC.test(cfg.exercise.name));
+      const e1rm = (iw: number) => { const w = at(iw); return w == null ? null : w * (1 + (repsAt(iw) + 1) / 30); }; // dejando ~1 en el tanque
       const i = idxOf(k);
       if (ph?.label === 'descarga') {
         // Descarga entre bloques (Helms): repetir la última semana con 2/3 de las series y −5 % de carga.
@@ -407,17 +415,28 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           : kind === 'reps' ? `mismo peso, +${r - (prev?.reps ?? r)} rep`
           : kind === 'hold' ? 'el plan mantiene el peso esta semana: consolidá' : 'semana 1';
         t = { weight: w, reps: r, reps_max: null, sets, kind, note: `${phaseName}, ${dayName}: ${why}` };
+      } else if (k === N && tested && goal === 'fuerza') {
+        // Fuerza (Helms): prueba de 1RM al final de la semana, después de singles livianos en los días anteriores.
+        const m = e1rm(9);
+        t = { weight: m == null ? null : rndW(m), reps: 1, reps_max: null, sets: 1, kind: 'max',
+          note: 'Prueba de 1RM: subí con singles de a poco hasta un máximo con buena técnica. El peso es una referencia (1RM estimado con la última semana pesada); si sale fácil, probá un poco más' };
       } else if (k === N && tested) {
-        // Marcas (Helms): un AMRAP por levantamiento principal al ~85–90 % del 1RM estimado con la última semana pesada.
-        const peak = at(9), pr = repsAt(9);
-        t = { weight: peak == null ? null : rndW(peak * (1 + (pr + 1) / 30) * 0.875), reps: 1, reps_max: null, sets: 1, kind: 'amrap',
+        // Hipertrofia (Helms): un AMRAP por levantamiento principal al ~85–90 % del 1RM estimado con la última semana pesada.
+        const m = e1rm(9);
+        t = { weight: m == null ? null : rndW(m * 0.875), reps: 1, reps_max: null, sets: 1, kind: 'amrap',
           note: 'Marcas: una sola serie con todas las reps que puedas con buena técnica (AMRAP); con eso se estima el 1RM nuevo' };
+      } else if (k === N && goal === 'fuerza' && role !== 'sec') {
+        // Fuerza: los demás días del básico en la semana del test, un par de singles livianos (RPE 5–7).
+        const m = e1rm(9);
+        t = { weight: m == null ? null : rndW(m * 0.8), reps: 1, reps_max: null, sets: 2, kind: 'taper',
+          note: 'Semana del test de 1RM: dos singles livianos (que te queden 3–4 en el tanque) para llegar fresco al día de la prueba' };
       } else {
         // Afinar (Helms): ~mitad de las series, mismas reps que la última semana y no más de 10 % menos de carga.
         // En la semana de marcas, lo que no se testea va liviano y con la mitad de las series.
         const test = k === N, top = at(9);
         const f = test ? (role === 'sec' ? 0.8 : 0.85) : role === 'tec' ? 1 : role === 'sec' ? 0.9 : 0.95;
-        const reps = role === 'tec' ? 1 : Math.max(1, repsAt(9));
+        // Fuerza (Helms): al afinar, reps bajas (1–3) con cargas de series de 4–6.
+        const reps = role === 'tec' ? 1 : goal === 'fuerza' && role !== 'sec' ? Math.min(3, Math.max(1, repsAt(9))) : Math.max(1, repsAt(9));
         t = {
           weight: top == null ? null : rndW(top * f), reps, reps_max: null, sets: half(cfg.sets), kind: 'taper',
           note: test ? (role === 'sec' ? 'Semana de marcas: mantenimiento liviano, que te queden 3 en el tanque' : 'Semana de marcas: este día va liviano; el test se hace en otro día de la semana')
@@ -438,7 +457,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
       projReps = t.kind === 'start' || t.kind === 'up' || projReps == null ? t.reps : Math.min(top, projReps + 1);
       t = { ...t, proj: projReps, kind: t.kind === 'keep' && before != null && projReps > before ? 'reps' : t.kind };
     }
-    if (model === 'ola' && (ph?.step ?? (k - 1) % 4) === 0) { waveStart = t.weight ?? (outcomes[k]?.weight ?? null); waveClean = true; }
+    if (model === 'ola' && (ph?.step ?? (level === 'principiante' ? (k - 1) % 3 : (k - 1) % 4)) === 0) { waveStart = t.weight ?? (outcomes[k]?.weight ?? null); waveClean = true; }
     if (model === 'ola' && k === 1 && waveStart == null) waveStart = outcomes[1]?.weight ?? null;
     out.push(t);
     if (t.kind !== 'deload' && t.kind !== 'taper') reals.push({ t, o: res(k, t), k });
@@ -452,6 +471,7 @@ export function effortTip(level: Level, model: Model, t: Pick<Target, 'kind'> & 
   if (t.kind === 'deload') return 'Liviano: que te sobren 4 o más reps.';
   if (t.kind === 'taper') return 'Que te queden 4 en el tanque.';
   if (t.kind === 'amrap') return 'Todas las reps que puedas, sin perder técnica.';
+  if (t.kind === 'max') return 'Singles subiendo de a poco hasta tu máximo con buena técnica.';
   if (model === 'doble') return 'Cerca del fallo: que te quede 1 en el tanque.';
   if (model === 'bloque' && 'reps' in t && t.reps === 1) return 'Single liviano: que te queden 4 en el tanque. Es técnica, no un máximo.';
   if (model === 'bloque' && 'reps' in t && (t.reps ?? 9) <= 5) return 'Pesado: que te quede 1 en el tanque.';
@@ -460,13 +480,16 @@ export function effortTip(level: Level, model: Model, t: Pick<Target, 'kind'> & 
 }
 
 export const targetText = (t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets' | 'kind'>) =>
-  t.kind === 'amrap' ? `${fmtW(t.weight)} kg × máx. reps` : `${t.weight == null ? 'carga a elegir' : `${fmtW(t.weight)} kg`} × ${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
+  t.kind === 'amrap' ? `${fmtW(t.weight)} kg × máx. reps` : t.kind === 'max' ? `1RM (referencia ${fmtW(t.weight)} kg)` : `${t.weight == null ? 'carga a elegir' : `${fmtW(t.weight)} kg`} × ${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
 
 /** Decisión al instante mientras carga las series (lo que pasaría la semana que viene). */
 export function liveVerdict(level: Level, model: Model, t: Target, reps: (number | null)[], weights: (number | null)[], prevBySet: Record<number, number> | null, lastWaveStep: boolean) {
   const done = reps.map((r, i) => ({ n: i + 1, r: r ?? 0, w: weights[i] ?? t.weight ?? 0 })).filter((x) => x.r > 0);
   if (t.kind === 'deload') return { tone: 'i', title: 'Semana de descarga', text: 'Tomalo liviano: sirve para recuperarte y volver más fuerte.' };
   if (t.kind === 'taper') return { tone: 'i', title: 'Semana para afinar', text: 'Pocas reps y livianas: llegás descansado a las marcas.' };
+  if (t.kind === 'max') return done.length
+    ? { tone: 'g', title: `Marca: ${fmtW(Math.max(...done.map((x) => x.w)))} kg`, text: 'Tu nuevo 1RM. Anotá el single más pesado que salió con buena técnica.' }
+    : { tone: 'i', title: 'Día de prueba de 1RM', text: 'Singles subiendo de a poco; el peso pautado es una referencia.' };
   if (t.kind === 'amrap') return done.length
     ? { tone: 'g', title: `1RM estimado: ${fmtW(Math.round(done[0].w * (1 + done[0].r / 30)))} kg`, text: `Con ${fmtW(done[0].w)} kg × ${done[0].r} reps.` }
     : { tone: 'i', title: 'Día de marcas', text: 'Hacé todas las reps que puedas y anotalas.' };
@@ -508,13 +531,16 @@ export function feelAdvice(feel: 'sobrado' | 'justo' | 'limite', w: number | nul
 }
 
 /** Objetivo de la semana en palabras simples. */
-export function weekGoal(level: Level, ph: Phase | undefined, weeks: number) {
+export function weekGoal(level: Level, ph: Phase | undefined, weeks: number, goal: Goal = 'hipertrofia') {
   if (!ph) return { title: 'Plan terminado', text: 'Completaste las semanas del plan. Tu profe arma el próximo bloque.' };
   if (ph.deload) return { title: 'Semana de descarga', text: 'La mitad de las series y todo liviano. Es parte del plan: recuperás para la próxima ola.' };
   if (level === 'principiante') return { title: 'Subir de a poco', text: 'Si completás todas las reps, la semana que viene sumamos un poquito de peso. Si no llegás, repetimos el peso: no pasa nada.' };
   if (level === 'avanzado') {
     if (ph.label === 'acumulacion') return { title: 'Bloque de acumulación', text: 'Volumen alto con pesos moderados, lejos del fallo. Los básicos van 3 veces: día de hipertrofia, día de técnica (singles livianos) y día de fuerza. Al terminar el bloque te hago 5 preguntas para ver si toca descarga.' };
     if (ph.label === 'intensificacion') return { title: 'Bloque de intensificación', text: 'Cada semana un poco más de peso y menos reps. El esfuerzo sube: las últimas series quedan cerca del límite.' };
+    if (goal === 'fuerza') return ph.week === weeks
+      ? { title: 'Semana de prueba de 1RM', text: 'Los primeros días, singles livianos para llegar fresco. El último día de cada básico, subís con singles hasta tu máximo con buena técnica. El resto va liviano.' }
+      : { title: 'Afinar', text: 'La mitad de las series, con pocas reps (1–3) y pesos parecidos a los de las últimas semanas: llegás descansado a la prueba de 1RM.' };
     return ph.week === weeks ? { title: 'Semana de marcas', text: 'Una sola serie a tope (AMRAP) en los ejercicios principales para medir cuánto progresaste; el resto va liviano.' } : { title: 'Afinar', text: 'La mitad de las series con pesos parecidos a los de las últimas semanas: llegás descansado a las marcas.' };
   }
   const s = ph.step ?? 0;

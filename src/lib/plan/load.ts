@@ -2,11 +2,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FullRoutine, PlanCheckin, PlanWeek, WeekTarget } from '../types';
 import { syncPlan, currentWeek } from './sync';
-import { computePhases, modelOf, weekOf, type Level, type Model, type Phase, type Target } from './engine';
+import { computePhases, modelOf, weekOf, type Goal, type Level, type Model, type Phase, type Target } from './engine';
 
 export interface PlanItem { t: Target; model: Model; source: 'auto' | 'trainer' }
 export interface PlanView {
   level: Level;
+  goal: Goal;
   weeks: number;
   start: string;
   current: number;               // semana de hoy (0 = no arrancó, > weeks = terminó)
@@ -50,7 +51,7 @@ export async function loadPlan(sb: SupabaseClient, routine: FullRoutine, opts: {
   const ph = phases[current - 1];
   const answered = checkins.some((c) => c.week === current);
   return {
-    level, weeks, start: routine.plan_start, current, phases, checkins, planWeeks: (pw ?? []) as PlanWeek[], targets,
+    level, goal: routine.plan_goal ?? 'hipertrofia', weeks, start: routine.plan_start, current, phases, checkins, planWeeks: (pw ?? []) as PlanWeek[], targets,
     forWeek: (week) => {
       const out: Record<string, PlanItem> = {};
       for (const w of targets) {

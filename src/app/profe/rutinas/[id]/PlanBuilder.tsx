@@ -1,9 +1,11 @@
 'use client';
 import { Fragment, useMemo, useState } from 'react';
 import type { FullRoutine, Level } from '@/lib/types';
-import { LEVEL_LABEL, MODEL_LABEL, PHASE_LABEL, fmtW, type Model, type RexCfg } from '@/lib/plan/engine';
+import { GOAL_LABEL, LEVEL_LABEL, MODEL_LABEL, PHASE_LABEL, fmtW, type Goal, type Model, type RexCfg } from '@/lib/plan/engine';
 import { KIND_SHORT, autoInc, autoLabel, cellParts, modelWhy, project, projectedPhases } from '@/lib/plan/view';
-import { setRoutinePlan } from '@/app/plan-actions';
+import { setRoutineGoal, setRoutinePlan } from '@/app/plan-actions';
+import HelmsCard from '@/components/HelmsCard';
+import PlanLogic from '@/components/PlanLogic';
 import PlanStrip from '@/components/PlanStrip';
 import { fmtDate, num } from '@/lib/utils';
 
@@ -19,7 +21,9 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [full, setFull] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
   const level = r.plan_level ?? null;
+  const goal: Goal = r.plan_goal ?? 'hipertrofia';
   const weeks = r.plan_weeks ?? 12;
   const phases = useMemo(() => projectedPhases(level ?? pick, weeks), [level, pick, weeks]);
 
@@ -31,6 +35,23 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
     if (!res.ok) return setErr(res.error);
     onChange({ plan_level: lv, plan_start: res.plan_start ?? r.plan_start });
   }
+
+  async function changeGoal(g: Goal) {
+    setBusy(true); setErr(null);
+    const res = await setRoutineGoal(r.id, g);
+    setBusy(false);
+    if (!res.ok) return setErr(res.error);
+    onChange({ plan_goal: g });
+  }
+
+  const goalField = (
+    <div className="field" style={{ width: 190 }}>
+      <label htmlFor="plan-goal">Objetivo</label>
+      <select id="plan-goal" className="select" value={goal} disabled={busy} onChange={(e) => changeGoal(e.target.value as Goal)}>
+        {(Object.keys(GOAL_LABEL) as Goal[]).map((g) => <option key={g} value={g}>{GOAL_LABEL[g]}</option>)}
+      </select>
+    </div>
+  );
 
   if (!level) {
     return (
@@ -47,9 +68,12 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
               {(Object.keys(LEVEL_LABEL) as Level[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}{l === suggested ? ' (su ficha)' : ''}</option>)}
             </select>
           </div>
+          {goalField}
           <button className="btn primary" disabled={busy} onClick={() => apply(pick)}>{busy ? 'Activando…' : 'Activar seguimiento semanal'}</button>
         </div>
         <PlanStrip phases={phases} />
+        <HelmsCard level={pick} goal={goal} />
+        <PlanLogic level={pick} goal={goal} who="profe" />
         {err && <p className="notice red" role="alert">{err}</p>}
       </section>
     );
@@ -70,15 +94,23 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
             {(Object.keys(LEVEL_LABEL) as Level[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
           </select>
         </div>
+        {goalField}
         <button className="btn ghost sm" disabled={busy} onClick={() => apply(null)}>Desactivar</button>
       </div>
       <PlanStrip phases={phases} />
       <p className="muted" style={{ margin: 0 }}>
         {level === 'principiante' && 'Progresión lineal: si completa, sube; si no, repite. Dos semanas sin llegar → descarga −10 %.'}
         {level === 'intermedio' && 'Olas de 3 semanas. Al cerrar cada ola el alumno responde 5 preguntas: si hace falta, la 4.ª semana es de descarga. A las 9 semanas sin descanso, descarga sí o sí.'}
-        {level === 'avanzado' && 'Bloques: volumen, fuerza, una semana para afinar y una de marcas. En la sesión puede ajustar el peso según cómo le salió la primera serie.'}
+        {level === 'avanzado' && (goal === 'fuerza'
+          ? 'Bloques: volumen, intensidad, una semana para afinar y la prueba de 1RM. En la sesión puede ajustar el peso según cómo le salió la primera serie.'
+          : 'Bloques: volumen, intensidad, una semana para afinar y una de marcas (AMRAP). En la sesión puede ajustar el peso según cómo le salió la primera serie.')}
         {' '}La carga de cada ejercicio es la de la semana 1; abajo ves cómo sigue.
       </p>
+      <PlanLogic level={level} goal={goal} who="profe" />
+      <details>
+        <summary className="small" style={{ cursor: 'pointer' }}>Recomendaciones de Eric Helms para este objetivo y nivel</summary>
+        <div style={{ marginTop: 6 }}><HelmsCard level={level} goal={goal} /></div>
+      </details>
       <div><button className="btn sm" onClick={() => setFull((x) => !x)} aria-expanded={full}>{full ? 'Ocultar proyección' : `Ver las ${weeks} semanas de cada ejercicio`}</button></div>
       {full && (
         <div className="plan-scroll">
@@ -94,13 +126,13 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
                 <Fragment key={d.id}>
                   <tr><th colSpan={phases.length + 1} scope="colgroup" className="type" style={{ textAlign: 'left' }}>{d.title}</th></tr>
                   {d.exercises.map((e) => {
-                    const ts = project(level, cfgOf(e), phases, phases.length, r.days.flatMap((x) => x.exercises).map(cfgOf));
+                    const ts = project(level, cfgOf(e), phases, phases.length, r.days.flatMap((x) => x.exercises).map(cfgOf), goal);
                     return (
                       <tr key={e.id}>
                         <th scope="row" style={{ whiteSpace: 'normal', minWidth: 140 }}>{e.exercise.name}</th>
                         {ts ? ts.map((t, i) => {
                           const c = cellParts(t);
-                          return <td key={i}><span className={`plan-cell k-${t.kind}`} title={t.note}><b>{c.w}</b><small>{c.scheme} · {KIND_SHORT[t.kind]}</small></span></td>;
+                          return <td key={i}><span className={`plan-cell k-${t.kind}`} title={t.note} tabIndex={0} onClick={() => setWhy(`${e.exercise.name} · S${i + 1}: ${t.note}`)}><b>{c.w}</b><small>{c.scheme} · {KIND_SHORT[t.kind]}</small></span></td>;
                         }) : <td colSpan={phases.length} className="muted">Manual: lo ajustás vos</td>}
                       </tr>
                     );
@@ -110,6 +142,7 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
             </tbody>
           </table>
           {rexes.some(({ e }) => e.target_weight == null) && <p className="type" style={{ color: 'var(--amber)' }}>Los ejercicios sin carga la definen en la primera sesión; desde ahí progresan solos.</p>}
+          {why && <p className="notice small" role="status" style={{ margin: '6px 0' }}>{why}</p>}
           <p className="type">Proyección suponiendo que completa cada semana (en doble progresión, que suma 1 rep por serie por semana). Si no llega, la app repite el peso o descarga.</p>
         </div>
       )}

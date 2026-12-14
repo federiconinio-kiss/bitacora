@@ -16,7 +16,7 @@ import { confirmAndDeleteRoutine } from '@/lib/routineOps';
 import type { RoutineTemplate } from '@/lib/templates';
 import { notify } from '@/lib/notify';
 import { PlanPanel, RexPlan } from './PlanBuilder';
-import { resyncPlan } from '@/app/plan-actions';
+import { resyncPlan, setRoutineGoal } from '@/app/plan-actions';
 import PdfButton from '@/components/PdfButton';
 
 type Day = FullRoutine['days'][number];
@@ -348,8 +348,9 @@ export default function RoutineBuilder({ initial, student, exercises: initialEx,
       />
 
       {tplOpen && (
-        <TemplatePicker routineId={r.id} level={trainingInfo?.level ?? null} hasDays={r.days.length > 0}
-          onApply={applyGuideTemplate} onClose={() => setTplOpen(false)} />
+        <TemplatePicker routineId={r.id} level={trainingInfo?.level ?? null} goal={r.plan_goal ?? 'hipertrofia'} hasDays={r.days.length > 0}
+          onApply={applyGuideTemplate} onClose={() => setTplOpen(false)}
+          onGoal={async (g) => { const x = await setRoutineGoal(r.id, g); if (x.ok) setR((y) => ({ ...y, plan_goal: g })); }} />
       )}
 
       {picker && (

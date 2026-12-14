@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { syncPlan, currentWeek } from '@/lib/plan/sync';
-import { mondayOf } from '@/lib/plan/engine';
+import { mondayOf, type Goal } from '@/lib/plan/engine';
 import { todayISO } from '@/lib/utils';
 import type { Level } from '@/lib/types';
 
@@ -77,6 +77,18 @@ export async function setRoutinePlan(routineId: string, level: Level | null): Pr
     if (error) throw error;
     if (level) await syncPlan(routineId, { force: true, rebuild: true });
     return { ok: true, plan_start: level ? start : r.plan_start };
+  } catch (e) { return fail(e); }
+}
+
+/** Profe: objetivo del plan (hipertrofia o fuerza); cambia la receta de progresión y recalcula. */
+export async function setRoutineGoal(routineId: string, goal: Goal): Promise<Result> {
+  try {
+    const { sb } = await requireUser('trainer');
+    if (goal !== 'hipertrofia' && goal !== 'fuerza') throw new Error('Objetivo inválido');
+    const { data: r, error } = await sb.from('routines').update({ plan_goal: goal, plan_synced_at: null, updated_at: new Date().toISOString() }).eq('id', routineId).select('plan_level').maybeSingle();
+    if (error) throw error;
+    if (r?.plan_level) await syncPlan(routineId, { force: true, rebuild: true });
+    return { ok: true };
   } catch (e) { return fail(e); }
 }
 

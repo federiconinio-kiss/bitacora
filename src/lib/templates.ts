@@ -412,7 +412,7 @@ export const TEMPLATES: RoutineTemplate[] = [
     progression: [
       'Acumulación 6 semanas: 18–22 series semanales, RPE 6–8.',
       'Intensificación 4 semanas: 12–15 series, RPE 8,5–10, cargas pesadas.',
-      'Realización / taper 1–2 semanas: volumen al 50% antes de testear el 1RM o competir.',
+      'Realización: 1 semana para afinar (mitad del volumen, 1–3 reps con cargas de series de 4–6) y prueba de 1RM en sentadilla, banca y peso muerto.',
     ].join('\n'),
     days: [
       { title: 'Día 1', dow: 1, exercises: [x('Sentadilla frontal', 3, '8', 180, '70% 1RM · RPE 6–8 · variante de sentadilla'), x(BANCA, 3, '8', 180, '70% 1RM · RPE 6–8'), x(JALON, 3, '10', 120, 'RPE 6–8')] },
@@ -486,7 +486,7 @@ export const TEMPLATES: RoutineTemplate[] = [
     progression: [
       'Acumulación 3–6 semanas: RPE 6–8 (RIR 2–4) en compuestos y RPE 8–9 en aislamientos. Sumar 1 serie por semana a los grupos prioritarios, hasta 18–24 series.',
       'Intensificación 3–4 semanas: bajar ~20–30% las series, compuestos en 3–10 reps, RPE 7,5–9,5, subir la carga.',
-      'Semana de marcas: AMRAP al 85–90% del 1RM en los principales (hack, banca, rumano, remo en T).',
+      'Semana de marcas: AMRAP al 85–90% del 1RM en los básicos (en esta plantilla, la banca; también sentadilla, peso muerto y press militar si los agregás). El resto va liviano.',
       'Fin de cada mesociclo: checklist de recuperación (motivación, sueño, rendimiento, estrés, dolores). Con 2 o más "sí", descarga: mitad de las series, misma carga o −5%, RPE 2–3 puntos menos. Descarga obligatoria tras 3 mesociclos seguidos.',
       'Ondulación: día A pesado, B moderado, C liviano. Si no recupera, pasar el día C de pierna al domingo o quitar 1 serie por ejercicio.',
     ].join('\n'),

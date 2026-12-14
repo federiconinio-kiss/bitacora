@@ -477,7 +477,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
               const v = liveVerdict(plan.level, model, t, reps, weights, prevBySet, plan.lastWaveStep);
               const f = feel[rex.id];
               const adv = f ? feelAdvice(f, weights[0] ?? t.weight) : null;
-              const showFeel = plan.level === 'avanzado' && reps[0] != null && !['deload', 'taper', 'amrap'].includes(t.kind);
+              const showFeel = plan.level === 'avanzado' && reps[0] != null && !['deload', 'taper', 'amrap', 'max'].includes(t.kind);
               return (
                 <div className="plan-goal">
                   <div className="row between wrap" style={{ gap: 6 }}>

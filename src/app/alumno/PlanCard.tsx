@@ -2,12 +2,13 @@ import type { PlanView } from '@/lib/plan/load';
 import { checkinResult, weekGoal, weekMonday } from '@/lib/plan/engine';
 import { fmtDate } from '@/lib/utils';
 import PlanStrip from '@/components/PlanStrip';
+import PlanLogic from '@/components/PlanLogic';
 
 /** Tarjeta "Mi plan" del inicio del alumno: en qué semana está y qué se busca. */
 export default function PlanCard({ plan, doneWeeks }: { plan: PlanView; doneWeeks: number[] }) {
   const { current: c, weeks, phases, level } = plan;
   const ph = c >= 1 && c <= weeks ? phases[c - 1] : undefined;
-  const goal = weekGoal(level, ph, weeks);
+  const goal = weekGoal(level, ph, weeks, plan.goal);
   const last = plan.checkins.find((x) => x.week === c - 1);
   const lastRes = last ? checkinResult(last.answers) : null;
   return (
@@ -29,6 +30,7 @@ export default function PlanCard({ plan, doneWeeks }: { plan: PlanView; doneWeek
         <p className="notice small" style={{ margin: 0 }}>Respondiste {lastRes.yes} “sí” en el chequeo: esta semana descansás para volver con todo.</p>
       )}
       {lastRes?.jointOnly && <p className="notice amber small" style={{ margin: 0 }}>Marcaste molestias en articulaciones: contale a tu profe para cambiar algún ejercicio.</p>}
+      <PlanLogic level={level} goal={plan.goal} who="alumno" />
       {c >= 1 && c < weeks && <p className="type muted" style={{ margin: 0 }}>Semana que viene: desde el {fmtDate(weekMonday(plan.start, c + 1))}. Tu profe la revisa con lo que anotes.</p>}
     </section>
   );

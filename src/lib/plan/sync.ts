@@ -4,7 +4,7 @@ import { todayISO } from '../utils';
 import type { Exercise, PlanCheckin, PlanWeek, RoutineExercise, WeekTarget } from '../types';
 import {
   computePhases, evaluate, modelOf, simulate, weekMonday, weekOf,
-  type Level, type LogLite, type Outcome, type Target,
+  type Goal, type Level, type LogLite, type Outcome, type Target,
 } from './engine';
 
 type Rex = RoutineExercise & { exercise: Exercise };
@@ -24,7 +24,7 @@ export function currentWeek(planStart: string, today = todayISO()) {
  */
 export async function syncPlan(routineId: string, { force = false, rebuild = false } = {}) {
   const admin = supabaseAdmin();
-  const { data: r } = await admin.from('routines').select('id, plan_level, plan_start, plan_weeks, plan_synced_at').eq('id', routineId).maybeSingle();
+  const { data: r } = await admin.from('routines').select('id, plan_level, plan_goal, plan_start, plan_weeks, plan_synced_at').eq('id', routineId).maybeSingle();
   if (!r?.plan_level || !r.plan_start) return null;
   if (!force && r.plan_synced_at && Date.now() - new Date(r.plan_synced_at).getTime() < 60_000) return null;
   const level = r.plan_level as Level;
@@ -71,7 +71,7 @@ export async function syncPlan(routineId: string, { force = false, rebuild = fal
     const outcomes: Record<number, Outcome> = {};
     let targets: Target[] = [];
     for (let k = 1; k <= upto; k++) {
-      targets = simulate({ level, cfg: rex, phases, upto: k, fixed, outcomes, peers: rexes })!;
+      targets = simulate({ level, cfg: rex, phases, upto: k, fixed, outcomes, peers: rexes, goal: (r.plan_goal ?? 'hipertrofia') as Goal })!;
       const t = targets[k - 1];
       fixed[k] = fixed[k] ?? t; // una vez calculada, la semana k queda como referencia de las siguientes
       const wl = lastSession(byWeek.get(k) ?? []);
@@ -87,7 +87,7 @@ export async function syncPlan(routineId: string, { force = false, rebuild = fal
       rows.push({
         routine_exercise_id: rex.id, week: k, routine_id: routineId,
         weight: t.weight, reps: t.reps, reps_max: t.reps_max, sets: t.sets, kind: t.kind,
-        note: assumed && t.kind !== 'deload' && t.kind !== 'taper' && t.kind !== 'amrap' ? `Si completa esta semana: ${lower(t.note)}` : t.note,
+        note: assumed && t.kind !== 'deload' && t.kind !== 'taper' && t.kind !== 'amrap' && t.kind !== 'max' ? `Si completa esta semana: ${lower(t.note)}` : t.note,
         source: 'auto',
       });
     }

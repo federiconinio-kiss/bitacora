@@ -120,9 +120,9 @@ export function routinePdf({ routine: r, studentName, planTargets = [], checkins
         planTargets.filter((t) => t.routine_exercise_id === e.id).forEach((t) => {
           fixed[t.week] = { weight: t.weight == null ? null : Number(t.weight), reps: t.reps, reps_max: t.reps_max, sets: t.sets, kind: t.kind, note: t.note };
         });
-        const ts = simulate({ level, cfg: e, phases, upto: N, fixed, assume: 'realistic', peers: r.days.flatMap((x) => x.exercises) });
+        const ts = simulate({ level, cfg: e, phases, upto: N, fixed, assume: 'realistic', peers: r.days.flatMap((x) => x.exercises), goal: r.plan_goal ?? 'hipertrofia' });
         if (!ts) return [clean(e.exercise.name), { content: 'Manual: lo ajusta el profe', colSpan: N }];
-        return [clean(e.exercise.name), ...ts.map((t) => `${t.weight == null ? '?' : fmtW(t.weight)}\n${t.kind === 'amrap' ? 'máx' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`}\n${KIND_SHORT[t.kind]}`)];
+        return [clean(e.exercise.name), ...ts.map((t) => `${t.weight == null ? '?' : fmtW(t.weight)}\n${t.kind === 'amrap' ? 'máx' : t.kind === 'max' ? '1RM' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`}\n${KIND_SHORT[t.kind]}`)];
       });
       if (!rows.length) continue;
       autoTable(doc, {
