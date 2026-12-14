@@ -116,7 +116,7 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
         'Al cerrar cada ola el alumno responde el chequeo de 5 preguntas: con 2 o más "sí" la 4.ª semana es descarga (la carga más liviana de la ola, las reps más bajas y 2/3 de las series). Sin respuesta, se proyecta descarga. A las 9 semanas sin descargar, descarga sí o sí.',
         'Si una ola no cierra, la siguiente arranca entre un 5 y un 10 % abajo y sube con saltos más chicos.',
         'Si usa más peso que el pautado y cumple (o hace alguna rep menos con un esfuerzo equivalente: mismo 1RM estimado o más), toda la ola se corre a ese peso: la semana siguiente sube desde ahí y no vuelve atrás. Ej.: pedía 3×10 con 60 y hizo 10, 10 y 8 con 65, 65 y 70 → la semana 2 es 3×8 con 67,5.',
-        'Aislamientos: doble progresión (suma reps con el mismo peso hasta el techo del rango en todas las series; ahí sube lo mínimo).',
+        'Aislamientos: doble progresión (suma reps con el mismo peso hasta el techo del rango en todas las series; ahí sube lo mínimo). Si hace todas las series con más peso, sigue desde ese peso.',
         goal === 'fuerza'
           ? 'Objetivo fuerza: las olas van en todos los básicos, con rangos de 3–5 o 4–6 y un día de técnica liviano. La lógica de la ola es la misma.'
           : 'Objetivo hipertrofia: compuestos en 6–12 reps (con un día más pesado) y aislamientos en 8–20.',

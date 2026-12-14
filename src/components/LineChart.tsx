@@ -81,7 +81,7 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel, ne
         {data.map((d, i) => <circle key={i} className={`dot ${i === last ? 'last' : ''}`} cx={x(i)} cy={y(d.y)} r={hover === i ? 6.5 : 5} />)}
         {nx && <circle className="dot next" cx={x(n - 1)} cy={y(nx.y)} r={hover === n - 1 ? 7 : 6} />}
         {nx && <text className="axis-next" x={x(n - 1)} y={H - 8} textAnchor="end">{nx.label}</text>}
-        {nx && <text className="label next" x={x(n - 1)} y={nx.y <= data[last].y ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}
+        {nx && <text className="label next" x={x(n - 1)} y={nx.y <= data[last].y && y(nx.y) + 24 < H - padB - 6 ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}
         <text className="label" x={nx ? x(last) + (last ? 4 : -4) : Math.min(x(last), W - padR)} y={y(data[last].y) - 12} textAnchor={nx ? (last ? 'end' : 'start') : data.length > 1 ? 'end' : 'middle'}>{lastLabel}</text>
         <rect className="hit" x={0} y={0} width={W} height={H} />
       </svg>

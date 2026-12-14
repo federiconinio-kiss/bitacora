@@ -145,7 +145,7 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
                 <div key={re.id} style={{ minWidth: 0 }}>
                   <div className="row between wrap" style={{ gap: 4 }}>
                     <h3 className="h-hand" style={{ fontSize: '1.45rem' }}>{re.exercise.name}</h3>
-                    <span className="type">{re.sets}×{re.rep_min}–{re.rep_max}{re.target_weight != null && ` · ${re.target_weight} kg`}</span>
+                    {!simple && <span className="type">{re.sets}×{re.rep_min}–{re.rep_max}{re.target_weight != null && ` · ${re.target_weight} kg`}</span>}
                   </div>
                   {last && (
                     <p className="small" style={{ margin: '2px 0 4px' }}>
