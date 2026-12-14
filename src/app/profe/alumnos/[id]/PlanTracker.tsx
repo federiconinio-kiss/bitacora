@@ -70,6 +70,19 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
   const editedNext = plan.targets.filter((t) => t.week === next && t.source === 'trainer').length;
   // Ejercicios que todavía no hizo esta semana: su semana siguiente se sigue ajustando aunque la apruebes.
   const pendingNow = c >= 1 && next === c + 1 ? rexes.filter((e) => !(actual.get(`${e.id}:${c}`) ?? []).some((l) => l.exercise_id === e.exercise_id)).length : 0;
+  // Revisión por partes: si entrenó de nuevo después de tu última revisión, se vuelve a pedir.
+  const approvedAt = pw(next)?.approved_at ?? null;
+  const thisWeekLogs = c >= 1 ? logs.filter((l) => l.performed_on >= weekMonday(start, c) && weekOf(start, l.performed_on) === c) : [];
+  const newSince = approvedAt && !pw(next)?.auto_approved
+    ? new Set(thisWeekLogs.filter((l) => ((l as SetLog & { created_at?: string }).created_at ?? '') > approvedAt).map((l) => l.routine_exercise_id)).size : 0;
+  const partial = pendingNow > 0;
+  const status = !approvedNext
+    ? (partial ? 'La app la propone con lo que anotó hasta ahora.' : 'La app la propone con lo que anotó el alumno. Revisala y aprobala (si no, se aprueba sola a las 48 h de empezar).')
+    : pw(next)?.auto_approved ? 'Se aprobó sola a las 48 h.'
+    : newSince > 0 ? `Entrenó ${newSince} ejercicio${newSince > 1 ? 's' : ''} más desde tu última revisión.`
+    : partial ? 'Revisaste lo entrenado hasta ahora.' : 'Aprobada por vos.';
+  const btnLabel = newSince > 0 ? '✓ Revisar lo nuevo' : partial ? '✓ Revisé lo entrenado hasta hoy' : `✓ Aprobar semana ${next}`;
+  const showBtn = !approvedNext || newSince > 0;
 
   return (
     <div className="stack-lg">
@@ -87,14 +100,15 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
             <div className="grow">
               <b>Semana {next}</b> <span className="type">({fmtDate(weekMonday(start, next))}) · {PHASE_LABEL[phases[next - 1].label]}</span>
               <div className="small muted">
-                {approvedNext ? (pw(next)?.auto_approved ? 'Se aprobó sola a las 48 h.' : 'Aprobada por vos.') : 'La app la propone con lo que anotó el alumno. Revisala y aprobala (si no, se aprueba sola a las 48 h de empezar).'}
+                {status}
                 {editedNext > 0 && ` ${editedNext} objetivo${editedNext > 1 ? 's' : ''} editado${editedNext > 1 ? 's' : ''} por vos.`}
-                {pendingNow > 0 && ` Le faltan ${pendingNow} ejercicio${pendingNow > 1 ? 's' : ''} esta semana: lo que propone la app se sigue ajustando con lo que haga, aunque apruebes. Lo que editaste vos queda fijo.`}
+                {pendingNow > 0 && ` Le faltan ${pendingNow} ejercicio${pendingNow > 1 ? 's' : ''} esta semana: podés revisar por partes. Lo que propone la app se sigue ajustando con lo que haga; lo que editás vos queda fijo.`}
               </div>
             </div>
-            {approvedNext
-              ? <button className="btn ghost sm" disabled={busy} onClick={() => run(approveWeek(plan.routineId, next, false))}>Deshacer aprobación</button>
-              : <button className="btn green" disabled={busy} onClick={() => run(approveWeek(plan.routineId, next, true))}>✓ Aprobar semana {next}</button>}
+            <div className="row wrap" style={{ gap: 6 }}>
+              {showBtn && <button className="btn green" disabled={busy} onClick={() => run(approveWeek(plan.routineId, next, true))}>{btnLabel}</button>}
+              {approvedNext && <button className="btn ghost sm" disabled={busy} onClick={() => run(approveWeek(plan.routineId, next, false))}>{partial ? 'Deshacer revisión' : 'Deshacer aprobación'}</button>}
+            </div>
           </div>
         )}
         {lastCk && ckRes && (
