@@ -28,7 +28,7 @@ export const HELMS: Record<Goal, Record<Level, HelmsRec>> = {
       volumen: '10–12 series semanales por grupo muscular.',
       reps: 'Alrededor de 2/3 del volumen en 6–12 reps y el resto en rangos más altos (12–15) o más bajos.',
       esfuerzo: 'Compuestos lejos del fallo (RPE 5–8, quedan 2–5 reps); aislamientos más cerca (RPE 7–10).',
-      progresion: 'Lineal: +5 kg en sentadilla, peso muerto, bisagras y prensa; +2,5 kg en el resto. Aislamientos en ola o, con mancuernas, doble progresión.',
+      progresion: 'Lineal en todos los ejercicios, cada sesión por su cuenta: +5 kg en sentadilla, peso muerto, bisagras y prensa; +2,5 kg en el resto (con mancuernas, +2).',
       descarga: 'Sin descargas programadas: dos semanas sin completar → −10 % y volver al peso donde se trabó.',
       plantilla: 'hipertrofia-principiante',
     },
@@ -92,20 +92,18 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
   if (level === 'principiante') {
     return {
       profe: [
-        'Compuestos: progresión lineal. Si completa todas las series y reps, la semana siguiente sube +5 kg (sentadilla, peso muerto, bisagras, prensa) o +2,5 kg (el resto; con mancuernas, +2). Series y reps no cambian.',
+        'Todos los ejercicios (compuestos y aislamientos): progresión lineal, cada sesión por su cuenta. Si completa todas las series y reps, la semana siguiente sube +5 kg (sentadilla, peso muerto, bisagras, prensa) o +2,5 kg (el resto; con mancuernas, +2). Series y reps no cambian.',
         'Si no completa, repite el peso. Dos semanas seguidas sin completar: baja un 10 % y a la semana siguiente vuelve al peso donde se trabó.',
         'Si se vuelve a trabar, sigue con saltos a la mitad (o sube cada 2 semanas si no hay discos chicos). Al tercer estancamiento conviene pasarlo a intermedio.',
-        'Aislamientos en máquina o polea: ola de 3 semanas (sube el peso y baja 1 rep por semana; la ola siguiente arranca un poco más arriba). Con mancuernas: doble progresión (suma reps con el mismo peso hasta el techo del rango; ahí sube lo mínimo y vuelve al piso).',
         goal === 'fuerza'
           ? 'Objetivo fuerza: Helms usa los mismos saltos que en hipertrofia. Lo que cambia es la rutina: días de volumen, técnica y fuerza con reps más bajas en los básicos.'
           : 'Objetivo hipertrofia: la mayoría de las series en 6–12 reps; la progresión es la misma que en fuerza.',
         'Si usa más peso que el pautado y cumple (o hace alguna rep menos, pero con un esfuerzo equivalente: mismo 1RM estimado o más), la semana siguiente sigue desde el peso más bajo que usó en esas series: no vuelve atrás.',
-        'La proyección supone que completa cada semana; en doble progresión, que suma 1 rep por serie por semana.',
+        'La proyección supone que completa cada semana.',
       ],
       alumno: [
-        'Si completás todas las series y reps, la semana que viene sube un poco el peso (2,5 o 5 kg). Si usaste más peso del pedido y te salió, seguimos desde ese peso.',
+        'Si completás todas las series y reps, la semana que viene sube un poco el peso (2, 2,5 o 5 kg). Si usaste más peso del pedido y te salió, seguimos desde ese peso.',
         'Si no llegás, repetís el mismo peso. Si te trabás dos semanas, bajamos un 10 % y después volvés a intentar ese peso.',
-        'En algunos ejercicios chicos primero sumás reps y recién después sube el peso.',
       ],
     };
   }

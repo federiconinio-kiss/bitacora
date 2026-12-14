@@ -3,7 +3,7 @@
  * objetivo de cada semana) y el navegador (proyección al armar la rutina y la decisión al instante).
  *
  * Modelos:
- *  - lineal  (principiante): si completa todo sube el salto; si no, repite; 2 semanas sin llegar → −10 %.
+ *  - lineal  (principiante, todos los ejercicios): si completa todo sube el salto; si no, repite; 2 semanas sin llegar → −10 %.
  *  - ola     (compuestos):   3 semanas con reps máx → medio → mín y más peso; la 4.ª la decide el chequeo.
  *  - doble   (aislamiento):  mismo peso sumando reps hasta el techo del rango; ahí sube y vuelve al mínimo.
  *  - bloque  (básicos de un avanzado): 6 semanas de acumulación, 4 de intensificación, 1 para afinar y 1 de marcas.
@@ -107,10 +107,9 @@ const isLower = (e: ExInfo) => LOWER.has(e.muscle_group) || /peso muerto|rack pu
 export function autoModel(level: Level, e: ExInfo): Model {
   const k = exKind(e);
   if (k === 'otro') return 'manual';
-  // Helms (Guía de inicio, resumen de progresiones): compuestos del principiante lineal; sus aislamientos, ondulante;
-  // aislamientos de intermedio y avanzado, doble progresión. Con mancuernas el salto mínimo (2 kg sobre 8–12 kg) es
-  // demasiado grande para subir cada semana: ahí el libro indica doble progresión.
-  if (level === 'principiante') return k !== 'aislamiento' ? 'lineal' : e.equipment === 'Mancuernas' ? 'doble' : 'ola';
+  // Helms (programas para principiantes, p. 284-286): todos los ejercicios progresan de forma lineal, cada sesión
+  // por su cuenta. Aislamientos de intermedio y avanzado, doble progresión.
+  if (level === 'principiante') return 'lineal';
   if (k === 'aislamiento') return 'doble';
   if (level === 'avanzado') return 'bloque';
   return 'ola';
@@ -120,7 +119,8 @@ export function autoIncrement(model: Model, e: ExInfo): number {
   const iso = exKind(e) === 'aislamiento';
   const db = e.equipment === 'Mancuernas';
   if (model === 'doble') return db ? 2 : 2.5;
-  if (model === 'lineal') return db ? (iso ? 1 : 2) : iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
+  // Principiante (Helms): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto; mancuernas, +2 (el mínimo disponible).
+  if (model === 'lineal') return db ? 2 : iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   // Helms (intermedio, hipertrofia): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto.
   if (model === 'ola') return db ? 2 : !iso && isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   if (model === 'bloque') return BASICS.test(e.name) ? 2.5 : db ? 2 : isLower(e) && e.equipment !== 'Barra' && e.equipment !== 'Polea' ? 5 : 2.5;
