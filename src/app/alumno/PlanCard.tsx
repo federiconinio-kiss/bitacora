@@ -24,13 +24,8 @@ export default function PlanCard({ plan, doneWeeks, routine }: { plan: PlanView;
           {c < 1 ? `Arranca el ${fmtDate(plan.start, { weekday: 'long', day: 'numeric', month: 'short' })}` : c > weeks ? 'Terminado' : `Semana ${c} de ${weeks}`}
         </span>
       </div>
-      <PlanStrip phases={phases} current={c >= 1 && c <= weeks ? c : 0} done={doneWeeks} />
-      {c >= 1 && (
-        <div>
-          <p className="ink" style={{ fontSize: '1.5rem', margin: 0, lineHeight: 1.15 }}>{goal.title}</p>
-          <p style={{ margin: '2px 0 0' }}>{goal.text}</p>
-        </div>
-      )}
+      <PlanStrip phases={phases} current={c >= 1 && c <= weeks ? c : 0} done={doneWeeks} info={phases.map((p) => weekGoal(level, p, weeks, plan.goal))} />
+      {c > weeks && <div><p className="ink" style={{ fontSize: '1.5rem', margin: 0, lineHeight: 1.15 }}>{goal.title}</p><p style={{ margin: '2px 0 0' }}>{goal.text}</p></div>}
       {showClose && <WeekChanges plan={plan} routine={routine} />}
       {ph?.deload && lastRes && (
         <p className="notice small" style={{ margin: 0 }}>Respondiste {lastRes.yes} “sí” en el chequeo: esta semana descansás para volver con todo.</p>

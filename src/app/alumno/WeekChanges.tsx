@@ -1,5 +1,5 @@
 import type { PlanView } from '@/lib/plan/load';
-import { fmtW, type Model, type Target } from '@/lib/plan/engine';
+import { dobleGoal, fmtW, incrementOf, type Model, type Target } from '@/lib/plan/engine';
 import type { FullRoutine } from '@/lib/types';
 
 type Dir = 'up' | 'reps' | 'wave' | 'same' | 'down' | 'test';
@@ -42,7 +42,7 @@ function why(prev: Target, t: Target, dir: Dir, source: 'auto' | 'trainer', mode
 export default function WeekChanges({ plan, routine }: { plan: PlanView; routine: FullRoutine }) {
   const c = plan.current;
   const now = plan.forWeek(c), before = plan.forWeek(c - 1);
-  const rexes = routine.days.flatMap((d) => d.exercises.map((e) => ({ id: e.id, name: e.exercise.name, day: d.title })));
+  const rexes = routine.days.flatMap((d) => d.exercises.map((e) => ({ id: e.id, name: e.exercise.name, day: d.title, inc: incrementOf(plan.level, e) })));
   const dup = new Set(rexes.map((r) => r.name).filter((n, i, a) => a.indexOf(n) !== i));
   const rows = rexes
     .filter((r) => now[r.id] && before[r.id])
@@ -74,6 +74,7 @@ export default function WeekChanges({ plan, routine }: { plan: PlanView; routine
       </div>
       <div className="wk-sub">
         <span className="type">{scheme(r.t)}</span>{r.why ? <> · {r.why}</> : null}
+        {!r.why && plan.modelOf(r.id) === 'doble' && dobleGoal(r.t, r.inc) ? <> · {dobleGoal(r.t, r.inc)}</> : null}
       </div>
     </li>
   );

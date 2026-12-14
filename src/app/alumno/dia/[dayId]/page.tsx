@@ -6,6 +6,7 @@ import type { ProgressionRequest, SetLog, WorkoutSession } from '@/lib/types';
 import { DAYS, todayISO } from '@/lib/utils';
 import { IconBack } from '@/components/Icons';
 import WorkoutSheet, { type DayPlan } from './WorkoutSheet';
+import { incrementOf } from '@/lib/plan/engine';
 import { loadPlan, planWeekOf } from '@/lib/plan/load';
 
 export default async function DayPage({ params, searchParams }: { params: Promise<{ dayId: string }>; searchParams: Promise<{ fecha?: string }> }) {
@@ -35,7 +36,7 @@ export default async function DayPage({ params, searchParams }: { params: Promis
   if (plan && week >= 1 && week <= plan.weeks) {
     const items = plan.forWeek(week);
     const ph = plan.phases[week - 1];
-    dayPlan = { level: plan.level, week, weeks: plan.weeks, lastWaveStep: !!ph?.checkin, items: Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { t: v.t, model: v.model }])) };
+    dayPlan = { level: plan.level, week, weeks: plan.weeks, lastWaveStep: !!ph?.checkin, items: Object.fromEntries(Object.entries(items).map(([k, v]) => { const rx = day.exercises.find((e) => e.id === k); return [k, { t: v.t, model: v.model, inc: rx ? incrementOf(plan.level, rx) : 0 }]; })) };
     shownDay = {
       ...day,
       exercises: day.exercises.map((e) => {

@@ -14,10 +14,10 @@ import { dropQueued, enqueue, flushQueue, isNetworkError, readQueue, setKey, typ
 import { SKIP_REASONS, dayProgress, finishSession, fmtDuration, startSession, writeActive } from '@/lib/workout';
 import { IconCheck, IconSwap } from '@/components/Icons';
 import { KIND_SHORT } from '@/lib/plan/view';
-import { effortTip, feelAdvice, liveVerdict, targetText, type Level, type Model, type Target } from '@/lib/plan/engine';
+import { dobleGoal, effortTip, feelAdvice, liveVerdict, targetText, type Level, type Model, type Target } from '@/lib/plan/engine';
 
 /** Objetivos de la semana del plan para este día (null = rutina sin plan o fuera de las semanas). */
-export interface DayPlan { level: Level; week: number; weeks: number; lastWaveStep: boolean; items: Record<string, { t: Target; model: Model }> }
+export interface DayPlan { level: Level; week: number; weeks: number; lastWaveStep: boolean; items: Record<string, { t: Target; model: Model; inc?: number }> }
 type Feel = 'sobrado' | 'justo' | 'limite';
 
 type Day = FullRoutine['days'][number];
@@ -468,7 +468,8 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
             </div>
             {rex.notes && <p className="note-hand" style={{ margin: '8px 0 0' }}>{rex.notes}</p>}
             {plan?.items[rex.id] && !isSwap && (() => {
-              const { t, model } = plan.items[rex.id];
+              const { t, model, inc } = plan.items[rex.id];
+              const meta = model === 'doble' && inc ? dobleGoal(t, inc) : null;
               const reps = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.reps));
               const weights = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.weight));
               // Reps de cada serie de la sesión anterior hechas con el peso de esta semana (las de menos peso no se comparan).
@@ -486,6 +487,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
                   </div>
                   <div className="tgt">{targetText(t)}</div>
                   {t.note && <p className="small muted" style={{ margin: '2px 0 0' }}>{t.note.replace(/^Si completa esta semana: /, '')}</p>}
+                  {meta && <p className="small" style={{ margin: '4px 0 0' }}>🎯 <b>{meta}</b></p>}
                   <p className="small" style={{ margin: '4px 0 0' }}>💡 {effortTip(plan.level, model, t)}</p>
                   {showFeel && (
                     <div className="feel" role="group" aria-label="¿Cómo te salió la primera serie?">

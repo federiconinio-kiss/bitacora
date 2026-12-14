@@ -78,6 +78,16 @@ export const MODEL_LABEL: Record<Model, string> = {
 export const PHASE_LABEL: Record<PhaseLabel, string> = {
   lineal: 'Lineal', ola: 'Ola', descarga: 'Descarga', acumulacion: 'Acumulación', intensificacion: 'Intensificación', realizacion: 'Realización',
 };
+/** Qué significa cada fase, en palabras del alumno (leyenda de la tira de semanas). */
+export const PHASE_HINT: Record<PhaseLabel, string> = {
+  lineal: 'sube un poco cada semana', ola: 'sube el peso, bajan las reps', descarga: 'semana liviana para recuperar',
+  acumulacion: 'más series, peso moderado', intensificacion: 'más peso, menos reps', realizacion: 'afinar y medir marcas',
+};
+/** Doble progresión: la meta concreta de la semana ("3×12 con 20 kg → sube a 22 kg"). */
+export function dobleGoal(t: Pick<Target, 'weight' | 'sets' | 'reps_max' | 'kind'>, inc: number) {
+  if (!t.reps_max || t.weight == null || !['start', 'up', 'reps', 'keep', 'repeat'].includes(t.kind)) return null;
+  return `Meta: ${t.sets}×${t.reps_max} en todas las series con ${fmtW(t.weight)} kg. Cuando lo logres, subís a ${fmtW(t.weight + inc)} kg.`;
+}
 export const LEVEL_LABEL: Record<Level, string> = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' };
 
 // ------------------------------ Clasificación ------------------------------
