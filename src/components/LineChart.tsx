@@ -22,7 +22,12 @@ function niceTicks(min: number, max: number, count = 4) {
  * Gráfico de línea de una serie. Se dibuja al ancho real del contenedor
  * (1 unidad = 1 px), así los textos de los ejes mantienen un tamaño legible en el celular.
  */
-export default function LineChart({ data, unit = '', height = 200, ariaLabel, next }: { data: Point[]; unit?: string; height?: number; ariaLabel: string; next?: Omit<Point, 'x'> & { x?: string } }) {
+/**
+ * minSpan: rango mínimo del eje Y (en unidades del dato). Evita que el gráfico haga zoom en diferencias chicas
+ * (p. ej. 13→15 kg) y las muestre como un salto enorme. Se agrega hacia abajo, nunca por debajo de 0.
+ * next.calm: la bajada de "lo que viene" es planificada (descarga, ola nueva): se dibuja en gris, sin alarma.
+ */
+export default function LineChart({ data, unit = '', height = 200, ariaLabel, next, minSpan = 0 }: { data: Point[]; unit?: string; height?: number; ariaLabel: string; next?: Omit<Point, 'x'> & { x?: string; calm?: boolean }; minSpan?: number }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(340);
   const [hover, setHover] = useState<number | null>(null);
@@ -42,7 +47,9 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel, ne
 
   const H = height, padL = 46, padR = 18, padT = 30, padB = 30;
   const ys = [...data.map((d) => d.y), ...(nx ? [nx.y] : [])];
-  const { ticks, lo, hi } = niceTicks(Math.min(...ys), Math.max(...ys));
+  const yMax = Math.max(...ys);
+  const yMin = Math.min(Math.min(...ys), Math.max(0, yMax - minSpan));
+  const { ticks, lo, hi } = niceTicks(yMin, yMax);
   const min = lo === hi ? lo - 1 : lo, max = lo === hi ? hi + 1 : hi;
   const x = (i: number) => (n === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (n - 1));
   const y = (v: number) => padT + (1 - (v - min) / (max - min)) * (H - padT - padB);
@@ -77,11 +84,11 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel, ne
         {data.length > 1 && <path className="area" d={area} />}
         <path className="series" d={path} />
         {hover != null && <line className="xhair" x1={x(hover)} x2={x(hover)} y1={padT - 8} y2={H - padB} />}
-        {nx && <line className="next-line" x1={x(last)} y1={y(data[last].y)} x2={x(n - 1)} y2={y(nx.y)} />}
+        {nx && <line className={`next-line ${nx.calm ? 'calm' : ''}`} x1={x(last)} y1={y(data[last].y)} x2={x(n - 1)} y2={y(nx.y)} />}
         {data.map((d, i) => <circle key={i} className={`dot ${i === last ? 'last' : ''}`} cx={x(i)} cy={y(d.y)} r={hover === i ? 6.5 : 5} />)}
-        {nx && <circle className="dot next" cx={x(n - 1)} cy={y(nx.y)} r={hover === n - 1 ? 7 : 6} />}
-        {nx && <text className="axis-next" x={x(n - 1)} y={H - 8} textAnchor="end">{nx.label}</text>}
-        {nx && <text className="label next" x={x(n - 1)} y={nx.y <= data[last].y && y(nx.y) + 24 < H - padB - 6 ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}
+        {nx && <circle className={`dot next ${nx.calm ? 'calm' : ''}`} cx={x(n - 1)} cy={y(nx.y)} r={hover === n - 1 ? 7 : 6} />}
+        {nx && <text className={`axis-next ${nx.calm ? 'calm' : ''}`} x={x(n - 1)} y={H - 8} textAnchor="end">{nx.label}</text>}
+        {nx && <text className={`label next ${nx.calm ? 'calm' : ''}`} x={x(n - 1)} y={nx.y <= data[last].y && y(nx.y) + 24 < H - padB - 6 ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}
         <text className="label" x={nx ? x(last) + (last ? 4 : -4) : Math.min(x(last), W - padR)} y={y(data[last].y) - 12} textAnchor={nx ? (last ? 'end' : 'start') : data.length > 1 ? 'end' : 'middle'}>{lastLabel}</text>
         <rect className="hit" x={0} y={0} width={W} height={H} />
       </svg>

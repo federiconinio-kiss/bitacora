@@ -495,6 +495,10 @@ button.plan-cell { cursor: pointer; }
 .chart .label.next { font-size: 18px; opacity: .8; }
 .chart .axis-next { font-family: var(--f-type); font-size: 13px; fill: var(--ink); }
 .next-tag { color: var(--graphite-2); }
+.chart .next-line.calm { stroke: var(--graphite-3); opacity: 1; }
+.chart .dot.next.calm { stroke: var(--graphite-2); }
+.chart .label.next.calm, .chart .axis-next.calm { fill: var(--graphite-2); }
+.next-why { color: var(--graphite-2); font-style: italic; }
 /* Tira de semanas tocable (alumno) */
 button.plan-wk { border: 0; padding: 0; cursor: pointer; font: 700 .72rem var(--f-type); }
 .plan-wk.sel { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }

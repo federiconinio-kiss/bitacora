@@ -141,6 +141,13 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
               const open = openTable === re.id;
               const nx = next?.[re.id];
               const gain = metric === 'peso' ? gainText(pts) : null;
+              // Bajada planificada (descarga, afinar u ola nueva): se explica para que no parezca un retroceso.
+              const lastW = pts.length ? pts[pts.length - 1].y : null;
+              const planned = !!nx && lastW != null && nx.weight < lastW - 0.01;
+              const downWhy = !planned ? null
+                : nx!.kind === 'deload' ? 'baja a propósito: semana liviana para recuperar'
+                : nx!.kind === 'taper' ? 'baja a propósito: afinar antes de medir marcas'
+                : 'baja a propósito: arranca un nuevo ciclo y vuelve a subir desde acá';
               return (
                 <div key={re.id} style={{ minWidth: 0 }}>
                   <div className="row between wrap" style={{ gap: 4 }}>
@@ -153,12 +160,14 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
                     </p>
                   )}
                   <LineChart data={pts} unit={m.unit} ariaLabel={`${m.label} semanal de ${re.exercise.name}`}
-                    next={metric === 'peso' && nx ? { y: nx.weight, label: nx.when === 'Esta semana' ? 'esta sem.' : nx.when === 'Semana 1' ? 'sem. 1' : 'próxima', detail: `${nx.when}: ${nextScheme(nx)}` } : undefined} />
+                    minSpan={metric === 'peso' && pts.length ? Math.max(10, Math.max(...pts.map((p) => p.y), nx?.weight ?? 0) * 0.4) : 0}
+                    next={metric === 'peso' && nx ? { y: nx.weight, calm: planned, label: nx.kind === 'deload' ? 'descarga' : nx.kind === 'taper' ? 'afinar' : nx.when === 'Esta semana' ? 'esta sem.' : nx.when === 'Semana 1' ? 'sem. 1' : 'próxima', detail: `${nx.when}: ${nextScheme(nx)}${downWhy ? ` · ${downWhy}` : ''}` } : undefined} />
                   {(gain || nx) && (
                     <p className="small" style={{ margin: '2px 0 0' }}>
                       {gain && <b className="ink" style={{ fontSize: '1.15rem' }}>{gain}</b>}
                       {gain && nx && ' · '}
-                      {nx && <span className="next-tag">{nx.when}: <b>{kg(nx.weight)} kg · {nextScheme(nx)}</b>{nx.kind === 'deload' ? ' (descarga)' : nx.kind === 'taper' ? ' (afinar)' : ''}</span>}
+                      {nx && <span className="next-tag">{nx.when}: <b>{kg(nx.weight)} kg · {nextScheme(nx)}</b></span>}
+                      {downWhy && <span className="next-why"> · {downWhy}</span>}
                     </p>
                   )}
                   {swaps > 0 && <p className="type muted" style={{ margin: 0 }}>Reemplazado {swaps} {swaps === 1 ? 'vez' : 'veces'} (no cuenta en el gráfico)</p>}
