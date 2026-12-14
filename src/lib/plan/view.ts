@@ -1,5 +1,5 @@
 /** Ayudas de presentación del plan (sin servidor): proyección, textos cortos de cada celda. */
-import { autoIncrement, autoModel, blockRole, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
+import { autoIncrement, autoModel, blockRole, isBasic, computePhases, fmtW, incrementOf, MODEL_LABEL, modelOf, simulate, type Level, type Model, type Phase, type RexCfg, type Target, type TargetKind } from './engine';
 
 export const KIND_SHORT: Record<TargetKind, string> = {
   start: 'inicio', up: 'sube', keep: 'repite', reps: '+reps', repeat: 'repite', deload: 'descarga', taper: 'afina', amrap: 'marcas',
@@ -16,8 +16,8 @@ export function cellParts(t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets
 export const projectedPhases = (level: Level, weeks: number): Phase[] => computePhases(level, weeks, level !== 'principiante', []);
 
 /** Proyección asumiendo que completa todo. null = ejercicio manual. */
-export function project(level: Level, cfg: RexCfg, phases: Phase[], upto = phases.length) {
-  return simulate({ level, cfg, phases, upto, assume: 'realistic' });
+export function project(level: Level, cfg: RexCfg, phases: Phase[], upto = phases.length, peers?: RexCfg[]) {
+  return simulate({ level, cfg, phases, upto, assume: 'realistic', peers });
 }
 
 /** Explicación en una línea de cómo progresa un ejercicio. */
@@ -28,12 +28,16 @@ export function modelWhy(level: Level, cfg: RexCfg) {
   switch (m) {
     case 'lineal': return `Si completa ${cfg.sets}×${cfg.rep_max} sube ${inc} kg; si no, repite el peso.`;
     case 'ola': return `Olas de 3 semanas: ${cfg.rep_max} → ${mid} → ${cfg.rep_min} reps, +${inc} kg por semana.`;
-    case 'doble': return `Mismo peso sumando reps hasta ${cfg.sets}×${cfg.rep_max}; ahí sube ${inc} kg.`;
+    case 'doble': return `Mismo peso sumando reps hasta ${cfg.sets}×${cfg.rep_max}; ahí sube ${inc} kg.${level === 'avanzado' ? ' En intensificación mantiene las reps altas (una serie menos si tenía 4); afina liviano y la última semana es mantenimiento.' : ''}`;
     case 'bloque': {
+      if (!isBasic(cfg.exercise)) {
+        const ir = cfg.rep_min >= 6 ? Math.max(cfg.rep_min - 2, Math.ceil(cfg.rep_min * 0.7)) : cfg.rep_min;
+        return `Compuesto secundario: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg en acumulación; en intensificación baja a ${ir} reps más pesado; afina y la última semana es mantenimiento.`;
+      }
       const r = blockRole(cfg);
       return r === 'tec' ? `Día de técnica: singles livianos (3×1), +${inc} kg cuando toca; la anteúltima semana afina.`
         : r === 'fue' ? `Día de fuerza: ${cfg.rep_max} → ${Math.max(1, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación vuelve a ${cfg.rep_max} y la última semana es el test AMRAP.`
-        : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación baja a 6 y 5 reps con una serie menos.`;
+        : `Día de hipertrofia: ${cfg.rep_max} → ${Math.max(cfg.rep_min, cfg.rep_max - 2)} reps subiendo ${inc} kg; en intensificación pasa a series pesadas de 5 → 3 reps (si no tiene día de fuerza, acá se hace el test AMRAP).`;
     }
     default: return 'Sin objetivos semanales: lo ajustás vos, como hasta ahora.';
   }

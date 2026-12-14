@@ -94,7 +94,7 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
                 <Fragment key={d.id}>
                   <tr><th colSpan={phases.length + 1} scope="colgroup" className="type" style={{ textAlign: 'left' }}>{d.title}</th></tr>
                   {d.exercises.map((e) => {
-                    const ts = project(level, cfgOf(e), phases);
+                    const ts = project(level, cfgOf(e), phases, phases.length, r.days.flatMap((x) => x.exercises).map(cfgOf));
                     return (
                       <tr key={e.id}>
                         <th scope="row" style={{ whiteSpace: 'normal', minWidth: 140 }}>{e.exercise.name}</th>

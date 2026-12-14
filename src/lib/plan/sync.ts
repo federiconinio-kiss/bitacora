@@ -71,7 +71,7 @@ export async function syncPlan(routineId: string, { force = false, rebuild = fal
     const outcomes: Record<number, Outcome> = {};
     let targets: Target[] = [];
     for (let k = 1; k <= upto; k++) {
-      targets = simulate({ level, cfg: rex, phases, upto: k, fixed, outcomes })!;
+      targets = simulate({ level, cfg: rex, phases, upto: k, fixed, outcomes, peers: rexes })!;
       const t = targets[k - 1];
       fixed[k] = fixed[k] ?? t; // una vez calculada, la semana k queda como referencia de las siguientes
       const wl = lastSession(byWeek.get(k) ?? []);
