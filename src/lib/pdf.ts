@@ -112,7 +112,7 @@ export function routinePdf({ routine: r, studentName, planTargets = [], checkins
     doc.addPage('a4', 'landscape');
     let py = header(doc, `Plan de ${N} semanas · ${LEVEL_LABEL[level]}`, `${r.name} · ${studentName}${r.plan_start ? ` · semana 1: ${shortDate(r.plan_start)}` : ''}`);
     doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRAY)
-      .text('Las semanas que vienen suponen que completás todo; si no llegás, la app repite el peso o descarga. D = descarga.', M, py);
+      .text('Estimación: supone que completás cada semana (en doble progresión, 1 rep más por serie por semana). Si no llegás, se repite el peso o se descarga. D = descarga.', M, py);
     py += 4;
     for (const d of r.days) {
       const rows = d.exercises.map((e) => {
@@ -120,9 +120,9 @@ export function routinePdf({ routine: r, studentName, planTargets = [], checkins
         planTargets.filter((t) => t.routine_exercise_id === e.id).forEach((t) => {
           fixed[t.week] = { weight: t.weight == null ? null : Number(t.weight), reps: t.reps, reps_max: t.reps_max, sets: t.sets, kind: t.kind, note: t.note };
         });
-        const ts = simulate({ level, cfg: e, phases, upto: N, fixed });
+        const ts = simulate({ level, cfg: e, phases, upto: N, fixed, assume: 'realistic' });
         if (!ts) return [clean(e.exercise.name), { content: 'Manual: lo ajusta el profe', colSpan: N }];
-        return [clean(e.exercise.name), ...ts.map((t) => `${t.weight == null ? '?' : fmtW(t.weight)}\n${t.kind === 'amrap' ? 'máx' : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`}\n${KIND_SHORT[t.kind]}`)];
+        return [clean(e.exercise.name), ...ts.map((t) => `${t.weight == null ? '?' : fmtW(t.weight)}\n${t.kind === 'amrap' ? 'máx' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`}\n${KIND_SHORT[t.kind]}`)];
       });
       if (!rows.length) continue;
       autoTable(doc, {

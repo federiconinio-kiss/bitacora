@@ -6,9 +6,9 @@ export const KIND_SHORT: Record<TargetKind, string> = {
 };
 
 /** Texto compacto para una celda: "52,5 kg" + "3×8". */
-export function cellParts(t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets' | 'kind'>) {
+export function cellParts(t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'sets' | 'kind' | 'proj'>) {
   const w = t.weight == null ? 'a elegir' : `${fmtW(t.weight)} kg`;
-  const scheme = t.kind === 'amrap' ? 'máx. reps' : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
+  const scheme = t.kind === 'amrap' ? 'máx. reps' : t.proj != null ? `${t.sets}×${t.proj}` : `${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
   return { w, scheme };
 }
 
@@ -17,7 +17,7 @@ export const projectedPhases = (level: Level, weeks: number): Phase[] => compute
 
 /** Proyección asumiendo que completa todo. null = ejercicio manual. */
 export function project(level: Level, cfg: RexCfg, phases: Phase[], upto = phases.length) {
-  return simulate({ level, cfg, phases, upto });
+  return simulate({ level, cfg, phases, upto, assume: 'realistic' });
 }
 
 /** Explicación en una línea de cómo progresa un ejercicio. */

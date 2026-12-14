@@ -110,7 +110,7 @@ export function PlanPanel({ r, suggested, onChange }: { r: FullRoutine; suggeste
             </tbody>
           </table>
           {rexes.some(({ e }) => e.target_weight == null) && <p className="type" style={{ color: 'var(--amber)' }}>Los ejercicios sin carga la definen en la primera sesión; desde ahí progresan solos.</p>}
-          <p className="type">Proyección suponiendo que completa todas las semanas. Si no llega, la app repite el peso o descarga.</p>
+          <p className="type">Proyección suponiendo que completa cada semana (en doble progresión, que suma 1 rep por serie por semana). Si no llega, la app repite el peso o descarga.</p>
         </div>
       )}
       {err && <p className="notice red" role="alert">{err}</p>}

@@ -22,6 +22,8 @@ export interface Target {
   sets: number;
   kind: TargetKind;
   note: string;
+  /** Sólo en proyecciones de doble progresión: reps por serie que se supone que hace esa semana. */
+  proj?: number;
 }
 
 export interface ExInfo { name: string; muscle_group: string; equipment: string; kind?: ExKind | null }
@@ -175,16 +177,24 @@ export interface SimInput {
   fixed?: Record<number, Target>;
   /** Resultado real de cada semana. Si falta, se asume que la completó (proyección). */
   outcomes?: Record<number, Outcome>;
+  /**
+   * Qué suponer en las semanas sin resultado. 'hit': que cumple (lo usa la app para la semana que viene).
+   * 'realistic': igual, salvo en doble progresión, donde suma 1 rep por serie por semana hasta el tope.
+   */
+  assume?: 'hit' | 'realistic';
 }
 
 /** Objetivos de las semanas 1..upto. Devuelve null para ejercicios manuales. */
-export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {} }: SimInput): Target[] | null {
+export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, assume = 'hit' }: SimInput): Target[] | null {
   const model = modelOf(level, cfg);
   if (model === 'manual') return null;
   const inc = incrementOf(level, cfg);
   const winc = waveInc(cfg.exercise, inc);
   const out: Target[] = [];
-  const res = (k: number, t: Target): Outcome => outcomes[k] ?? { status: 'hit', weight: t.weight, total: (t.reps_max ?? t.reps) * t.sets, reps: [] };
+  const res = (k: number, t: Target): Outcome => outcomes[k] ?? (t.proj != null
+    ? { status: t.proj >= (t.reps_max ?? t.reps) ? 'hit' : 'fail', weight: t.weight, total: t.proj * t.sets, reps: [] }
+    : { status: 'hit', weight: t.weight, total: (t.reps_max ?? t.reps) * t.sets, reps: [] });
+  let projReps: number | null = null; // doble realista: reps por serie supuestas la última semana
   // estado
   let failW: number | null = null;      // lineal: peso con el que ya falló una vez
   let waveStart: number | null = null;  // ola: peso del primer paso de la ola
@@ -268,6 +278,12 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {} }
     }
     // Lo fijado (semanas pasadas o editado por el profe) manda sobre lo calculado.
     if (fixed[k]) t = fixed[k];
+    if (model === 'doble' && assume === 'realistic' && !outcomes[k] && t.kind !== 'deload') {
+      const top = t.reps_max ?? t.reps;
+      const before = projReps;
+      projReps = t.kind === 'start' || t.kind === 'up' || projReps == null ? t.reps : Math.min(top, projReps + 1);
+      t = { ...t, proj: projReps, kind: t.kind === 'keep' && before != null && projReps > before ? 'reps' : t.kind };
+    }
     if (model === 'ola' && (ph?.step ?? (k - 1) % 4) === 0) { waveStart = t.weight ?? (outcomes[k]?.weight ?? null); waveClean = true; }
     if (model === 'ola' && k === 1 && waveStart == null) waveStart = outcomes[1]?.weight ?? null;
     out.push(t);
