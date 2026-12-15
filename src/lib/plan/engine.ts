@@ -46,9 +46,13 @@ export type Status = 'hit' | 'fail' | 'missed';
 /** total = reps hechas con el peso pautado (o más); light = series hechas con menos peso (no suman). */
 export interface Outcome {
   status: Status; weight: number | null; total: number; reps: number[]; light?: number; bySet?: Record<number, number>;
-  /** Lineal y ola: si cumplió usando más peso que el pautado, el peso más bajo de esas series (la ola sigue desde ahí). */
+  /** Lineal y ola: si cumplió y al menos 2 series salieron con más peso que el pautado, el más alto de esos pesos (sigue desde ahí). */
   eff?: number | null;
+  /** Una serie suelta con todavía más peso (no alcanza para mover la base, pero conviene que el profe la mire). */
+  top?: number | null;
 }
+/** Aviso de una serie suelta con más peso: no cambia el plan, queda para que el profe decida. */
+const topTxt = (o: Outcome) => (o.top != null ? `. También movió ${fmtW(o.top)} kg: si le resultó cómodo, el profe puede subirlo más` : '');
 /** 1RM estimado (Epley): sirve para comparar series con distinto peso y reps. */
 const e1 = (w: number, r: number) => w * (1 + r / 30);
 /**
@@ -57,6 +61,17 @@ const e1 = (w: number, r: number) => w * (1 + r / 30);
  */
 const setOk = (model: Model, tw: number, need: number, w: number, r: number) =>
   w >= tw - 0.01 && (r >= need || ((model === 'lineal' || model === 'ola') && w > tw + 0.01 && e1(w, r) >= e1(tw, need) - 0.01));
+
+/**
+ * Lineal y ola: el peso más alto con el que hizo al menos 2 series que cumplen (o todas, si le tocaban menos).
+ * Ej.: pautado 110×10 y hizo 110×10, 130×10, 130×10 → 130. Una sola serie más pesada no mueve la base.
+ */
+export function liftBase(model: Model, sets: { w: number; r: number }[], need: number, nSets: number) {
+  const min = Math.min(2, nSets);
+  const ws = [...new Set(sets.map((x) => x.w))].sort((a, b) => b - a);
+  for (const W of ws) if (sets.filter((x) => setOk(model, W, need, x.w, x.r)).length >= min) return W;
+  return null;
+}
 
 /**
  * Reps sumadas respecto de la semana anterior, serie por serie y sólo con el peso pautado:
@@ -215,14 +230,21 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   const atW = done.filter((l) => Number(l.weight ?? 0) >= ref - 0.01);
   const okSets = atW.filter((l) => setOk(model, ref, need, Number(l.weight ?? 0), l.reps ?? 0));
   const hit = okSets.length >= t.sets;
+  const plain = atW.map((l) => ({ w: Number(l.weight ?? 0), r: l.reps ?? 0 }));
+  // Lo que ya valía: todas las series pautadas cumplidas con más peso → el más bajo de esas series.
   const minW = hit ? Math.min(...okSets.slice().sort((a, b) => Number(b.weight ?? 0) - Number(a.weight ?? 0)).slice(0, t.sets).map((l) => Number(l.weight ?? 0))) : null;
+  const lb0 = hit && model !== 'doble' && t.weight != null ? liftBase(model, plain, need, t.sets) : null;
+  const lb = lb0 == null ? minW : minW == null ? lb0 : Math.max(lb0, minW);
+  const effL = lb != null && lb > t.weight! + 0.01 ? lb : null;
+  const okMax = okSets.length ? Math.max(...okSets.map((l) => Number(l.weight ?? 0))) : null;
+  const top = model !== 'doble' && hit && okMax != null && okMax > (effL ?? t.weight ?? okMax) + 0.01 ? okMax : null;
   // Doble progresión: si hizo todas las series con más peso que el pautado (cumpla o no el techo), ese pasa a ser su peso.
   const heavy = model === 'doble' && t.weight != null && t.kind !== 'deload' && t.kind !== 'taper'
     ? done.filter((l) => Number(l.weight ?? 0) > t.weight! + 0.01).map((l) => Number(l.weight ?? 0)).sort((a, b) => b - a) : [];
   // Si hizo menos series que las pautadas pero todas (al menos 2) con más peso, también cuenta.
   const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
   return {
-    status: hit ? 'hit' : 'fail', weight, eff: dEff ?? (t.weight != null && minW != null && minW > t.weight + 0.01 && model !== 'doble' ? minW : null), total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
+    status: hit ? 'hit' : 'fail', weight, eff: dEff ?? effL, top, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
     reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
   };
 }
@@ -331,7 +353,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           lineBack = null;
         }
         else if (po!.status === 'hit' && slow && inc < 5 && prev.kind === 'up') { failW = null; t = { ...prev, weight: w, kind: 'hold', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite una semana para que cueste menos y después sube (ya se trabó dos veces)` }; }
-        else if (po!.status === 'hit' && po!.eff != null) { failW = null; t = { ...prev, weight: po!.eff + incNow, kind: 'up', note: `Superó ${prev.sets}×${prev.reps} con ${fmtW(po!.eff)} kg (le tocaban ${fmtW(w)}): sigue desde ahí, +${fmtW(incNow)} kg` }; }
+        else if (po!.status === 'hit' && po!.eff != null) { failW = null; t = { ...prev, weight: po!.eff + incNow, kind: 'up', note: `Cumplió al menos 2 series con ${fmtW(po!.eff)} kg (le tocaban ${fmtW(w)}): el peso pautado le quedó liviano, sigue desde ${fmtW(po!.eff)} kg, +${fmtW(incNow)} kg${topTxt(po!)}` }; }
         else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + incNow, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(incNow)} kg` }; }
         else if (failW != null && w != null && Math.abs(failW - w) < 0.01) {
           failW = null; stalls++; lineBack = w;
@@ -393,7 +415,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const w = lift > 0 ? po!.eff! : base(prev, po);
         const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
         if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up',
-          note: lift > 0 ? `Superó lo pautado con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): la ola sigue desde ahí, +${fmtW(incNow)} kg y ${reps[step]} reps` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps` };
+          note: lift > 0 ? `Cumplió al menos 2 series con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): el peso pautado le quedó liviano, la ola sigue desde ${fmtW(w)} kg, +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` };
         else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
@@ -551,11 +573,12 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   const okSets = done.filter((x) => setOk(model, t.weight ?? 0, need, x.w, x.r));
   const hit = okSets.length >= t.sets;
   // Cumplió con más peso que el pautado: la semana que viene sigue desde el peso más bajo de esas series.
+  const atW0 = done.filter((x) => x.w >= (t.weight ?? 0) - 0.01);
   const eff = hit && t.weight != null && (model === 'lineal' || model === 'ola')
-    ? Math.min(...okSets.sort((a, b) => b.w - a.w).slice(0, t.sets).map((x) => x.w)) : null;
+    ? Math.max(liftBase(model, atW0, need, t.sets) ?? 0, Math.min(...okSets.slice().sort((a, b) => b.w - a.w).slice(0, t.sets).map((x) => x.w))) : null;
   const more = eff != null && eff > (t.weight ?? 0) + 0.01
     ? { tone: 'g', title: inc ? `¡Cumplido, y con más peso! La semana que viene: ${fmtW(eff + inc)} kg` : '¡Cumplido, y con más peso!',
-        text: `Te pedía ${t.sets}×${t.reps} con ${fmtW(t.weight)} kg y lo hiciste con ${fmtW(eff)} kg o más. Ese pasa a ser tu punto de partida: la semana que viene sube desde ${fmtW(eff)} kg${inc ? ` (+${fmtW(inc)} kg)` : ''}, no vuelve a ${fmtW(t.weight)}.` }
+        text: `Te pedía ${t.sets}×${t.reps} con ${fmtW(t.weight)} kg y hiciste al menos 2 series con ${fmtW(eff)} kg. Ese pasa a ser tu punto de partida: la semana que viene sube desde ${fmtW(eff)} kg${inc ? ` (+${fmtW(inc)} kg)` : ''}, no vuelve a ${fmtW(t.weight)}.` }
     : null;
   // Sólo suman las reps hechas con el peso pautado (o más).
   const atW = done.filter((x) => x.w >= (t.weight ?? 0) - 0.01);
