@@ -25,7 +25,7 @@ type Editing = { rex: Rex; week: number; t: WeekTarget } | null;
 const toTarget = (w: WeekTarget): Target => ({ weight: w.weight == null ? null : Number(w.weight), reps: w.reps, reps_max: w.reps_max, sets: w.sets, kind: w.kind, note: w.note });
 
 type Outcome = ReturnType<typeof evaluate>;
-type Alert = { tone: 'amber' | 'red' | 'green'; title: string; text: string; rex?: Rex; week?: number; change?: boolean };
+type Alert = { tone: 'amber' | 'red' | 'green'; title: string; text: string; rex?: Rex; week?: number; change?: boolean; done?: string };
 
 /**
  * Progreso del alumno con plan: arriba lo que pide una decisión esta semana; en el medio la tabla
@@ -81,6 +81,23 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
     router.refresh();
     return true;
   }
+
+  // Si ya revisaste el objetivo de un ejercicio para la semana w: lo editaste vos, o aprobaste la semana
+  // después de que entrenara ese ejercicio (si entrenó de nuevo después, vuelve a quedar sin revisar).
+  type Review = 'edited' | 'ok' | 'auto' | null;
+  const reviewOf = (e: Rex, w: number): Review => {
+    const row = tg.get(`${e.id}:${w}`);
+    if (!row) return null;
+    if (row.source === 'trainer') return 'edited';
+    const p = pw(w);
+    if (!p?.approved_at) return null;
+    if (p.auto_approved) return 'auto';
+    const prev = w - 1 >= 1 ? mainSets(e, w - 1) : [];
+    if (w - 1 === c && c >= 1 && !prev.length) return null; // todavía no lo entrenó: se sigue ajustando
+    if (prev.some((l) => ((l as SetLog & { created_at?: string }).created_at ?? '') > p.approved_at!)) return null;
+    return 'ok';
+  };
+  const REVIEW_TXT: Record<Exclude<Review, null>, string> = { edited: 'editado por vos', ok: 'revisado', auto: 'se aprobó sola' };
 
   const approvedNext = !!pw(next)?.approved_at;
   const editedNext = plan.targets.filter((t) => t.week === next && t.source === 'trainer').length;
@@ -156,6 +173,9 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
     const tot = recent.reduce((a, s) => a + s.total_sets, 0), dn = recent.reduce((a, s) => a + s.done_sets, 0);
     const ms = measurements.filter((m) => m.weight != null);
     const m1 = ms[ms.length - 1], m0 = ms[ms.length - 2];
+    // Lo que ya revisaste queda marcado y va al final de la lista.
+    for (const a of alerts) if (a.rex && a.week) { const r = reviewOf(a.rex, a.week); if (r) a.done = REVIEW_TXT[r]; }
+    alerts.sort((x, y) => Number(!!x.done) - Number(!!y.done));
     return { alerts, hits, judged, evalWeek, trainDays, daysThisWeek, pct: tot ? Math.round((dn / tot) * 100) : null, m0, m1 };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, logs, sessions, measurements, routine, c]);
@@ -192,8 +212,8 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
             {decide.alerts.map((a, i) => {
               const nt = a.rex && a.week ? tg.get(`${a.rex.id}:${a.week}`) : undefined;
               return (
-                <li key={i} className={a.tone}>
-                  <b>{a.title}</b>
+                <li key={i} className={`${a.tone}${a.done ? ' done' : ''}`}>
+                  <b>{a.done && <span className="rev-tag">✓ {a.done}</span>}{a.title}</b>
                   <p>{a.text}</p>
                   {a.rex && (
                     <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
@@ -239,7 +259,7 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
       <section className="sheet plain">
         <h2 className="h-hand" style={{ marginTop: 0 }}>Ejercicios</h2>
         <div className="row wrap small" style={{ gap: 10, marginBottom: 8 }}>
-          <span><i className="dot g" /> cumplió</span><span><i className="dot a" /> no llegó</span><span><i className="dot r" /> no entrenó</span><span><i className="dot p" /> por venir (tocá para editar)</span>
+          <span><i className="dot g" /> cumplió</span><span><i className="dot a" /> no llegó</span><span><i className="dot r" /> no entrenó</span><span><i className="dot p" /> por venir (tocá para editar)</span><span><i className="dot rv" /> ya revisado por vos</span>
           <span className="muted">· Tocá un ejercicio para ver su gráfico y sus sesiones.</span>
         </div>
         <div className="plan-scroll">
@@ -275,17 +295,19 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
                             const o = outcome(e, w);
                             const st = !o ? 'p' : o.status === 'hit' ? 'g' : o.status === 'fail' ? (w === c ? 'p' : 'a') : (w === c ? 'p' : 'r');
                             const did = o && o.status !== 'missed' ? `${fmtW(o.weight)}×${o.reps.join('/')}` : null;
+                            const rv = w === next && w > c ? reviewOf(e, w) : null;
                             const body = (
                               <>
                                 <b>{cp.w}</b>
                                 <small>{cp.scheme} · {KIND_SHORT[t.kind as TargetKind]}{row.source === 'trainer' ? ' ✎' : ''}</small>
                                 {did && <small>hizo {did}</small>}
+                                {rv && <small className="rev-txt">✓ {REVIEW_TXT[rv]}</small>}
                               </>
                             );
                             return (
                               <td key={w}>
                                 {editable
-                                  ? <button type="button" className={`plan-cell st-${st}`} title={t.note} onClick={() => setEditing({ rex: e, week: w, t: row })} aria-label={`Editar ${e.exercise.name} semana ${w}`}>{body}</button>
+                                  ? <button type="button" className={`plan-cell st-${st}${rv ? ` rev rev-${rv}` : ''}`} title={t.note} onClick={() => setEditing({ rex: e, week: w, t: row })} aria-label={`Editar ${e.exercise.name} semana ${w}`}>{body}</button>
                                   : <span className={`plan-cell st-${st}`} title={t.note}>{body}</span>}
                               </td>
                             );

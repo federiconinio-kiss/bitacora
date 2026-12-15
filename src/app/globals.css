@@ -459,8 +459,12 @@ button.plan-cell { cursor: pointer; }
 .feel { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .plan-cell.st-g { background: #dcecdf; color: #1d5a35; } .plan-cell.st-a { background: #f7e7c6; color: #7a4f10; }
 .plan-cell.st-r { background: #f6d6d2; color: #8c2a20; } .plan-cell.st-p { background: transparent; color: var(--ink); border: 1.5px dashed var(--ink); }
+.plan-cell.st-p.rev { border: 1.5px solid #2f7a4b; background: #eef5ef; }
+.plan-cell.st-p.rev-auto { border-color: var(--graphite-3); background: #f1efe9; }
+.plan-cell .rev-txt { color: #1d5a35; font-weight: 600; }
+.plan-cell.rev-auto .rev-txt { color: var(--graphite-2); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
-.dot.g { background: #2f7a4b; } .dot.a { background: #b7791f; } .dot.r { background: #c0392b; } .dot.p { border: 1.5px dashed var(--ink); }
+.dot.rv { border: 1.5px solid #2f7a4b; background: #eef5ef; } .dot.g { background: #2f7a4b; } .dot.a { background: #b7791f; } .dot.r { background: #c0392b; } .dot.p { border: 1.5px dashed var(--ink); }
 .plan-alert { font-size: .9rem; padding: 2px 9px; border-radius: 6px; border-left: 4px solid currentColor; background: color-mix(in srgb, currentColor 8%, var(--paper)); }
 .plan-alert.g { color: var(--green); } .plan-alert.a { color: var(--amber); } .plan-alert.r { color: var(--red); } .plan-alert.i { color: var(--ink); }
 
@@ -558,6 +562,8 @@ button.plan-wk { border: 0; padding: 0; cursor: pointer; font: 700 .72rem var(--
 .todo li.red { border-left-color: var(--red); }
 .todo li.green { border-left-color: var(--green); }
 .todo li p { margin: 2px 0 0; font-size: 1.05rem; color: var(--graphite-2); }
+.todo li.done { border-left-color: #2f7a4b; background: #eef5ef; opacity: .8; }
+.rev-tag { display: inline-block; margin-right: 8px; padding: 0 7px; border-radius: 4px; background: #dcecdf; color: #1d5a35; font: 600 .75rem var(--f-type); vertical-align: 2px; }
 .approve { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border-top: 1.5px dashed var(--line); padding-top: 12px; }
 .approve .grow { min-width: 220px; }
 .ex-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; font-family: var(--f-body); font-size: 1.1rem; color: var(--graphite); }
