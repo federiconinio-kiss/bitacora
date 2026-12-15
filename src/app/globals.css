@@ -251,6 +251,8 @@ h3.h-hand { font-size: 1.6rem; }
 .chart .area { fill: rgba(31, 61, 122, .07); }
 .chart .dot { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .chart .dot.last { fill: var(--ink); }
+.chart .dot.calm { fill: #d8d3c6; stroke: var(--graphite-3); }
+.calm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #d8d3c6; border: 2px solid var(--graphite-3); vertical-align: -1px; margin-right: 4px; }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart .label { font-family: var(--f-hand); font-size: 21px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
 .chart .xhair { stroke: var(--graphite-3); stroke-dasharray: 3 3; }

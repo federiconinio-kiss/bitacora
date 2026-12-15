@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
-export type Point = { x: string; y: number; label?: string; detail?: string; note?: string };
+/** calm: semana liviana a propósito (descarga, afinar): el punto va en gris. */
+export type Point = { x: string; y: number; label?: string; detail?: string; note?: string; calm?: boolean };
 
 const fmtN = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
@@ -85,7 +86,7 @@ export default function LineChart({ data, unit = '', height = 200, ariaLabel, ne
         <path className="series" d={path} />
         {hover != null && <line className="xhair" x1={x(hover)} x2={x(hover)} y1={padT - 8} y2={H - padB} />}
         {nx && <line className={`next-line ${nx.calm ? 'calm' : ''}`} x1={x(last)} y1={y(data[last].y)} x2={x(n - 1)} y2={y(nx.y)} />}
-        {data.map((d, i) => <circle key={i} className={`dot ${i === last ? 'last' : ''}`} cx={x(i)} cy={y(d.y)} r={hover === i ? 6.5 : 5} />)}
+        {data.map((d, i) => <circle key={i} className={`dot ${i === last ? 'last' : ''} ${d.calm ? 'calm' : ''}`} cx={x(i)} cy={y(d.y)} r={hover === i ? 6.5 : 5} />)}
         {nx && <circle className={`dot next ${nx.calm ? 'calm' : ''}`} cx={x(n - 1)} cy={y(nx.y)} r={hover === n - 1 ? 7 : 6} />}
         {nx && <text className={`axis-next ${nx.calm ? 'calm' : ''}`} x={x(n - 1)} y={H - 8} textAnchor="end">{nx.label}</text>}
         {nx && <text className={`label next ${nx.calm ? 'calm' : ''}`} x={x(n - 1)} y={nx.y <= data[last].y && y(nx.y) + 24 < H - padB - 6 ? y(nx.y) + 24 : y(nx.y) - 12} textAnchor="end">{fmtN(nx.y)}</text>}

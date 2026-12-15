@@ -6,6 +6,8 @@ import { namesFor } from '@/lib/data';
 import PdfButton from '@/components/PdfButton';
 import { loadPlan, planWeekOf } from '@/lib/plan/load';
 import type { NextTarget } from '@/components/History';
+import { weekMonday } from '@/lib/plan/engine';
+import { weekStart } from '@/lib/utils';
 
 export default async function StudentHistory() {
   const { sb, me } = await requireUser('student');
@@ -29,6 +31,14 @@ export default async function StudentHistory() {
       next[id] = { weight: pick.t.weight, sets: pick.t.sets, reps: pick.t.reps, repsMax: pick.t.reps_max, kind: pick.t.kind, when: doneNow.has(id) ? 'La semana que viene' : plan.current < 1 ? 'Semana 1' : 'Esta semana' };
     }
   }
+  // Semanas livianas a propósito (descarga o afinar) ya pasadas o en curso: en los gráficos van en gris.
+  const light: Record<string, Record<string, string>> = {};
+  if (plan) {
+    for (const t of plan.targets) {
+      if (t.week > plan.current || (t.kind !== 'deload' && t.kind !== 'taper')) continue;
+      (light[t.routine_exercise_id] ??= {})[weekStart(weekMonday(plan.start, t.week))] = t.kind;
+    }
+  }
   return (
     <div className="stack-lg">
       <div className="row between wrap">
@@ -38,7 +48,7 @@ export default async function StudentHistory() {
           dayTitles: Object.fromEntries((routine?.days ?? []).flatMap((d) => d.exercises.map((e) => [e.id, d.title]))), measurements: (meas ?? []) as Measurement[],
         }} />
       </div>
-      <HistoryTabs routine={routine} logs={(logs ?? []) as SetLog[]} measurements={(meas ?? []) as Measurement[]} sessions={(sessions ?? []) as WorkoutSession[]} exerciseNames={exerciseNames} next={next} />
+      <HistoryTabs routine={routine} logs={(logs ?? []) as SetLog[]} measurements={(meas ?? []) as Measurement[]} sessions={(sessions ?? []) as WorkoutSession[]} exerciseNames={exerciseNames} next={next} light={light} />
     </div>
   );
 }

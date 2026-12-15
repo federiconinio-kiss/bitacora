@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { FullRoutine, Measurement, SetLog } from '@/lib/types';
 import { MEASURE_FIELDS } from '@/lib/types';
 import { DAYS, daysBetween, fmtDate, weekStart } from '@/lib/utils';
@@ -94,9 +94,34 @@ function gainText(pts: Point[]) {
   return d > 0 ? `+${kg(d)} kg en ${wk} ${wk === 1 ? 'semana' : 'semanas'}` : null;
 }
 
-/** `simple` (vista del alumno): sólo peso máximo; volumen, reps y 1RM estimado quedan para el profe. */
-export function TrainingHistory({ routine, logs, next, simple }: { routine: FullRoutine; logs: SetLog[]; next?: Record<string, NextTarget>; simple?: boolean }) {
+/** Explicación simple de cada métrica (vista del alumno). */
+const SIMPLE_TEXT: Record<Metric, string> = {
+  peso: 'El peso más alto que usaste cada semana. El punto punteado es lo que te toca.',
+  reps: 'Todas las repeticiones que hiciste en la semana en ese ejercicio.',
+  volumen: 'Todo lo que levantaste en la semana: peso × reps de cada serie, sumados. Sube cuando hacés más trabajo.',
+  e1rm: 'Cuánto podrías levantar una sola vez, calculado con tu mejor serie. No hace falta probarlo: sirve para ver si tu fuerza sube.',
+};
+const MORE_KEY = 'ecf:hist-more';
+const SHORT: Record<Metric, string> = { peso: 'Peso', volumen: 'Volumen', reps: 'Reps', e1rm: '1RM' };
+
+/**
+ * `simple` (vista del alumno): arranca sólo con el peso máximo; volumen, reps y 1RM estimado están detrás de
+ * "Ver más métricas" (se recuerda si lo abrió). `light`: semanas livianas a propósito por ejercicio
+ * (id de routine_exercise → lunes de la semana → descarga o afinar), que se marcan en gris.
+ */
+export function TrainingHistory({ routine, logs, next, simple, light }: { routine: FullRoutine; logs: SetLog[]; next?: Record<string, NextTarget>; simple?: boolean; light?: Record<string, Record<string, string>> }) {
   const [metric, setMetric] = useState<Metric>('peso');
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!simple) return;
+    try { if (localStorage.getItem(MORE_KEY) === '1') setMore(true); } catch { /* sin storage */ }
+  }, [simple]);
+  function toggleMore() {
+    const v = !more;
+    setMore(v);
+    if (!v) setMetric('peso');
+    try { localStorage.setItem(MORE_KEY, v ? '1' : '0'); } catch { /* sin storage */ }
+  }
   const [dayId, setDayId] = useState<string>('all');
   const [openTable, setOpenTable] = useState<string | null>(null);
   const m = METRICS.find((x) => x.key === metric)!;
@@ -112,15 +137,20 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
             <button key={d.id} className={`chip ${dayId === d.id ? 'on' : ''}`} onClick={() => setDayId(d.id)}>{d.title}</button>
           ))}
         </div>
-        {!simple && <div className="chips" role="tablist" aria-label="Métrica">
+        {simple && (
+          <button type="button" className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={toggleMore} aria-expanded={more}>
+            {more ? 'Ver sólo el peso' : 'Ver más métricas'}
+          </button>
+        )}
+        {(!simple || more) && <div className="chips" role="tablist" aria-label="Métrica">
           {METRICS.map((x) => (
             <button key={x.key} className={`chip ${metric === x.key ? 'on' : ''}`} onClick={() => setMetric(x.key)}>
-              {x.label}{x.key === 'e1rm' ? ' ⓘ' : ''}
+              {simple ? SHORT[x.key] : x.label}{x.key === 'e1rm' && !simple ? ' ⓘ' : ''}
             </button>
           ))}
         </div>}
-        {showE1 && <E1rmExplainer />}
-        {simple && <p className="small muted" style={{ margin: 0 }}>El peso más alto que usaste cada semana. El punto punteado es lo que te toca.</p>}
+        {showE1 && !simple && <E1rmExplainer />}
+        {simple && <p className="small muted" style={{ margin: 0 }}>{SIMPLE_TEXT[metric]}</p>}
       </div>
 
       {days.map((d) => (
@@ -135,7 +165,9 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
               const mine = logs.filter((l) => l.routine_exercise_id === re.id);
               const main = mine.filter((l) => l.exercise_id === re.exercise_id);
               const swaps = new Set(mine.filter((l) => l.exercise_id !== re.exercise_id).map((l) => l.performed_on)).size;
-              const pts = weekly(main, metric);
+              const lw = light?.[re.id];
+              const pts = weekly(main, metric).map((p) => (lw?.[p.x] ? { ...p, calm: true, note: `${p.note} · ${lw[p.x] === 'taper' ? 'semana para afinar' : 'semana liviana a propósito'}` } : p));
+              const hasCalm = pts.some((p) => p.calm);
               const sess = sessionsOf(main);
               const last = sess[0];
               const open = openTable === re.id;
@@ -170,6 +202,7 @@ export function TrainingHistory({ routine, logs, next, simple }: { routine: Full
                       {downWhy && <span className="next-why"> · {downWhy}</span>}
                     </p>
                   )}
+                  {hasCalm && <p className="small muted" style={{ margin: '2px 0 0' }}><span className="calm-key" />Gris: semana liviana a propósito (descarga). Es normal que ahí baje.</p>}
                   {swaps > 0 && <p className="type muted" style={{ margin: 0 }}>Reemplazado {swaps} {swaps === 1 ? 'vez' : 'veces'} (no cuenta en el gráfico)</p>}
                   {sess.length > 0 && (
                     <button className="btn ghost sm" onClick={() => setOpenTable(open ? null : re.id)} aria-expanded={open}>

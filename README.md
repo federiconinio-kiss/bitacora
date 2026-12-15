@@ -18,7 +18,7 @@ Web app para profe y alumnos. Funciona en el celular (se puede instalar como app
 - Carga peso y reps por serie. Se guarda al salir de cada casillero, muestra en lápiz lo que hizo la sesión anterior y copia el peso de la serie anterior.
 - Si la máquina está ocupada, elige una de las opciones de reemplazo que dejó el profe.
 - Ve el video y la pauta técnica de cada ejercicio.
-- Historial semanal, agrupado por día de entrenamiento (por ejemplo, tren superior) y dentro de cada día por ejercicio: peso máximo, volumen y repeticiones.
+- Historial semanal, agrupado por día de entrenamiento (por ejemplo, tren superior) y dentro de cada día por ejercicio. Arranca sólo con el peso máximo; **Ver más métricas** muestra también volumen, repeticiones y 1RM estimado, cada uno con una frase simple (la app recuerda si lo abrió). Las semanas de descarga o para afinar van en gris ("semana liviana a propósito") para que una bajada no parezca un retroceso.
 - **Registro por día**: cada día que entrenó, con el día de la rutina, cuánto duró, cómo terminó y cada serie (peso × reps, salteadas con su motivo y lo que quedó sin hacer). También lo ve el profe en la ficha del alumno.
 - Mediciones cada 2 semanas (peso, cintura, pecho, cadera, brazo, muslo y % de grasa), con aviso cuando toca medirse.
 - Edita su nombre, edad y teléfono, y cambia su contraseña.

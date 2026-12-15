@@ -4,7 +4,7 @@ import type { FullRoutine, Measurement, SetLog, WorkoutSession } from '@/lib/typ
 import DailyLog from './DailyLog';
 import { MeasurementsHistory, TrainingHistory, type NextTarget } from './History';
 
-export default function HistoryTabs({ routine, logs, measurements, sessions, exerciseNames, next }: { routine: FullRoutine | null; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>; next?: Record<string, NextTarget> }) {
+export default function HistoryTabs({ routine, logs, measurements, sessions, exerciseNames, next, light }: { routine: FullRoutine | null; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>; next?: Record<string, NextTarget>; light?: Record<string, Record<string, string>> }) {
   const [tab, setTab] = useState<'dia' | 'ent' | 'med'>('dia');
   const dayTitles = useMemo(() => Object.fromEntries((routine?.days ?? []).flatMap((d) => d.exercises.map((e) => [e.id, d.title]))), [routine]);
   return (
@@ -17,7 +17,7 @@ export default function HistoryTabs({ routine, logs, measurements, sessions, exe
       {tab === 'dia' ? (
         <DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} />
       ) : tab === 'ent' ? (
-        routine ? <TrainingHistory routine={routine} logs={logs} next={next} simple /> : <div className="sheet plain empty">Sin rutina publicada.</div>
+        routine ? <TrainingHistory routine={routine} logs={logs} next={next} light={light} simple /> : <div className="sheet plain empty">Sin rutina publicada.</div>
       ) : (
         <MeasurementsHistory items={measurements} />
       )}
