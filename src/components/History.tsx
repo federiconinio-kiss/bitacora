@@ -5,7 +5,7 @@ import { MEASURE_FIELDS } from '@/lib/types';
 import { DAYS, daysBetween, fmtDate, weekStart } from '@/lib/utils';
 import LineChart, { type Point } from './LineChart';
 
-type Metric = 'peso' | 'volumen' | 'reps' | 'e1rm';
+export type Metric = 'peso' | 'volumen' | 'reps' | 'e1rm';
 const METRICS: { key: Metric; label: string; unit: string }[] = [
   { key: 'peso', label: 'Peso máximo', unit: 'kg' },
   { key: 'volumen', label: 'Volumen', unit: 'kg' },
@@ -33,7 +33,7 @@ function bestSet(ls: SetLog[]) {
 }
 
 /** Serie semanal por ejercicio. */
-function weekly(logs: SetLog[], metric: Metric): Point[] {
+export function weekly(logs: SetLog[], metric: Metric): Point[] {
   const byWeek = new Map<string, SetLog[]>();
   logs.filter(done).forEach((l) => {
     const w = weekStart(l.performed_on);
@@ -58,7 +58,7 @@ function weekly(logs: SetLog[], metric: Metric): Point[] {
 }
 
 /** Sesiones de un ejercicio, de la más reciente a la más vieja. */
-function sessionsOf(logs: SetLog[]) {
+export function sessionsOf(logs: SetLog[]) {
   const byDay = new Map<string, SetLog[]>();
   logs.forEach((l) => byDay.set(l.performed_on, [...(byDay.get(l.performed_on) ?? []), l]));
   return [...byDay.entries()]

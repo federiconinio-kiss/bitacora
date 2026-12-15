@@ -28,7 +28,7 @@ export default function SessionsInbox({ items }: { items: SessionItem[] }) {
         return (
           <article key={s.id} style={{ borderLeft: `4px solid ${pend > 0 ? 'var(--red)' : 'var(--amber)'}`, paddingLeft: 10 }}>
             <div className="row between wrap" style={{ gap: 6 }}>
-              <Link href={`/profe/alumnos/${s.student_id}?tab=historial`}><b>{s.studentName}</b></Link>
+              <Link href={`/profe/alumnos/${s.student_id}?tab=progreso`}><b>{s.studentName}</b></Link>
               <span className="type">{fmtDate(s.performed_on, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
             </div>
             <p style={{ margin: '2px 0' }}>

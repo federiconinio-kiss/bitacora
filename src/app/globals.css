@@ -545,3 +545,26 @@ button.plan-wk { border: 0; padding: 0; cursor: pointer; font: 700 .72rem var(--
 .rv-ss { border-left: 4px solid var(--ink-soft); padding-left: 8px; }
 .rv-ss-tag { color: var(--ink); margin-bottom: 2px; }
 .rv-notes summary { cursor: pointer; }
+
+/* ---------- Progreso del alumno (profe) ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { border: 1.5px solid var(--line); background: var(--paper); border-radius: 8px; padding: 8px 12px; min-width: 0; }
+.kpi b { display: block; font: 700 1.9rem/1 var(--f-hand); color: var(--ink); }
+.kpi small { color: var(--graphite-2); font-size: .95rem; line-height: 1.25; display: block; margin-top: 2px; }
+.todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.todo li { background: var(--paper); border: 1.5px solid var(--line); border-left: 6px solid var(--amber); border-radius: 6px; padding: 8px 12px; }
+.todo li.red { border-left-color: var(--red); }
+.todo li.green { border-left-color: var(--green); }
+.todo li p { margin: 2px 0 0; font-size: 1.05rem; color: var(--graphite-2); }
+.approve { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border-top: 1.5px dashed var(--line); padding-top: 12px; }
+.approve .grow { min-width: 220px; }
+.ex-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; font-family: var(--f-body); font-size: 1.1rem; color: var(--graphite); }
+.ex-toggle .arrow { color: var(--ink); display: inline-block; width: 1em; }
+.ex-detail-row td { background: rgba(77, 103, 163, .05); white-space: normal !important; }
+.ex-detail { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; padding: 6px 0; position: sticky; left: 0; max-width: min(900px, calc(100vw - 80px)); }
+@media (max-width: 700px) { .ex-detail { grid-template-columns: minmax(0, 1fr); } }
+.ex-detail .sessions td { white-space: normal; }
+details.more { border-top: 1.5px solid var(--graphite); padding: 10px 0; }
+details.more:first-child { border-top: 0; }
+details.more > summary { cursor: pointer; font: 700 1.6rem var(--f-hand); }
+details.more > summary .type { font-weight: 400; margin-left: 6px; }

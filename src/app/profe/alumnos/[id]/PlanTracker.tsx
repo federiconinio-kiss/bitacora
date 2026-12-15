@@ -2,7 +2,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { FullRoutine, PlanCheckin, PlanWeek, SetLog, WeekTarget } from '@/lib/types';
+import type { FullRoutine, Measurement, PlanCheckin, PlanWeek, SetLog, WeekTarget, WorkoutSession } from '@/lib/types';
 import {
   CHECKIN_QUESTIONS, LEVEL_LABEL, PHASE_LABEL, checkinResult, evaluate, fmtW, modelOf, weekMonday, weekOf,
   type Level, type Phase, type Target, type TargetKind,
@@ -12,6 +12,8 @@ import { approveWeek, resetWeekTarget, saveWeekTarget } from '@/app/plan-actions
 import PlanStrip from '@/components/PlanStrip';
 import Modal from '@/components/Modal';
 import { fmtDate, num } from '@/lib/utils';
+import LineChart from '@/components/LineChart';
+import { sessionsOf, setText, weekly } from '@/components/History';
 
 export interface PlanData {
   routineId: string; level: Level; weeks: number; start: string; current: number; phases: Phase[];
@@ -22,10 +24,17 @@ type Editing = { rex: Rex; week: number; t: WeekTarget } | null;
 
 const toTarget = (w: WeekTarget): Target => ({ weight: w.weight == null ? null : Number(w.weight), reps: w.reps, reps_max: w.reps_max, sets: w.sets, kind: w.kind, note: w.note });
 
-/** Seguimiento semanal del profe: objetivo vs. lo que hizo, por ejercicio y semana; aprobar y editar la semana. */
-export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; routine: FullRoutine; logs: SetLog[] }) {
+type Outcome = ReturnType<typeof evaluate>;
+type Alert = { tone: 'amber' | 'red' | 'green'; title: string; text: string; rex?: Rex; week?: number; change?: boolean };
+
+/**
+ * Progreso del alumno con plan: arriba lo que pide una decisión esta semana; en el medio la tabla
+ * objetivo vs. lo que hizo (cada ejercicio se despliega con su gráfico y sus sesiones).
+ */
+export default function PlanTracker({ plan, routine, logs, sessions, measurements }: { plan: PlanData; routine: FullRoutine; logs: SetLog[]; sessions: WorkoutSession[]; measurements: Measurement[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Editing>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { current: c, weeks: N, start, level, phases } = plan;
@@ -52,6 +61,14 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
     return m;
   }, [logs, start]);
 
+  const rexes = routine.days.flatMap((d) => d.exercises);
+  const mainSets = (e: Rex, w: number) => (actual.get(`${e.id}:${w}`) ?? []).filter((l) => l.exercise_id === e.exercise_id);
+  const outcome = (e: Rex, w: number): Outcome | null => {
+    const row = tg.get(`${e.id}:${w}`);
+    if (!row || w > c) return null;
+    return evaluate(toTarget(row), modelOf(level, e), mainSets(e, w).map((l) => ({ set_number: l.set_number, reps: l.reps, weight: l.weight == null ? null : Number(l.weight), skipped: l.skipped })));
+  };
+
   const pw = (w: number) => plan.planWeeks.find((x) => x.week === w);
   const lastCk = [...plan.checkins].sort((a, b) => b.week - a.week)[0];
   const ckRes = lastCk ? checkinResult(lastCk.answers) : null;
@@ -65,11 +82,10 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
     return true;
   }
 
-  const rexes = routine.days.flatMap((d) => d.exercises);
   const approvedNext = !!pw(next)?.approved_at;
   const editedNext = plan.targets.filter((t) => t.week === next && t.source === 'trainer').length;
   // Ejercicios que todavía no hizo esta semana: su semana siguiente se sigue ajustando aunque la apruebes.
-  const pendingNow = c >= 1 && next === c + 1 ? rexes.filter((e) => !(actual.get(`${e.id}:${c}`) ?? []).some((l) => l.exercise_id === e.exercise_id)).length : 0;
+  const pendingNow = c >= 1 && next === c + 1 ? rexes.filter((e) => !mainSets(e, c).length).length : 0;
   // Revisión por partes: si entrenó de nuevo después de tu última revisión, se vuelve a pedir.
   const approvedAt = pw(next)?.approved_at ?? null;
   const thisWeekLogs = c >= 1 ? logs.filter((l) => l.performed_on >= weekMonday(start, c) && weekOf(start, l.performed_on) === c) : [];
@@ -84,19 +100,124 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
   const btnLabel = newSince > 0 ? '✓ Revisar lo nuevo' : partial ? '✓ Revisé lo entrenado hasta hoy' : `✓ Aprobar semana ${next}`;
   const showBtn = !approvedNext || newSince > 0;
 
+  // ------------------------------ Para decidir ------------------------------
+  const decide = useMemo(() => {
+    const alerts: Alert[] = [];
+    const nm = (e: Rex) => e.exercise.name;
+    let hits = 0, judged = 0;
+    const evalWeek = c >= 2 ? c - 1 : c; // última semana cerrada (o la actual si es la primera)
+    const missed: string[] = [];
+    for (const e of rexes) {
+      if (modelOf(level, e) === 'manual') continue;
+      // La semana más reciente que entrenó este ejercicio (esta o la anterior).
+      const w = mainSets(e, c).length ? c : c - 1;
+      const o = w >= 1 ? outcome(e, w) : null;
+      const ow = evalWeek >= 1 ? outcome(e, evalWeek) : null;
+      if (ow && ow.status !== 'missed') { judged++; if (ow.status === 'hit') hits++; }
+      if (c >= 2 && ow?.status === 'missed' && !mainSets(e, c).length) missed.push(nm(e));
+      if (!o || o.status === 'missed') continue;
+      const t = tg.get(`${e.id}:${w}`)!;
+      const nt = tg.get(`${e.id}:${w + 1}`);
+      const sets = mainSets(e, w).filter((l) => !l.skipped && l.reps).map((l) => setText(l.weight, l.reps)).join(' · ');
+      const nextTxt = nt ? `Semana ${w + 1}: ${fmtW(nt.weight == null ? null : Number(nt.weight))} kg × ${nt.sets}×${nt.reps}${nt.source === 'trainer' ? ' (editada por vos)' : ''}.` : '';
+      if (o.eff != null && t.weight != null && o.eff > Number(t.weight) + 0.01) {
+        alerts.push({ tone: 'amber', title: `${nm(e)}: la carga le quedó liviana`, rex: e, week: w + 1,
+          text: `Pautado ${fmtW(Number(t.weight))} kg × ${t.reps}. Hizo ${sets}. Como cumplió al menos 2 series con ${fmtW(o.eff)} kg, la app sigue desde ahí. ${nextTxt}${o.top ? ` También movió ${fmtW(o.top)} kg: si le resultó cómodo, podés subirlo más.` : ''}` });
+      } else if (o.top != null) {
+        alerts.push({ tone: 'amber', title: `${nm(e)}: una serie con más peso`, rex: e, week: w + 1,
+          text: `Pautado ${fmtW(t.weight == null ? null : Number(t.weight))} kg × ${t.reps}. Hizo ${sets}. Una sola serie no mueve el plan. ${nextTxt} Si le resultó cómodo, podés subirlo.` });
+      }
+      const prevO = w >= 2 ? outcome(e, w - 1) : null;
+      if (o.status === 'fail' && prevO?.status === 'fail') {
+        alerts.push({ tone: 'red', title: `${nm(e)}: 2 semanas sin llegar al objetivo`, rex: e, week: w + 1, change: true,
+          text: `Semana ${w}: pedía ${t.sets}×${t.reps} con ${fmtW(t.weight == null ? null : Number(t.weight))} kg e hizo ${sets}. Puede ser técnica, cansancio o un peso alto. ${nextTxt}` });
+      }
+    }
+    if (missed.length) alerts.push({ tone: 'amber', title: `La semana ${c - 1} no hizo ${missed.length === 1 ? '1 ejercicio' : `${missed.length} ejercicios`}`, text: `${missed.join(', ')}. Para esos, la app repite lo pautado.` });
+    // Series salteadas (esta semana y la anterior) con su motivo.
+    const from = weekMonday(start, Math.max(1, c - 1));
+    const sk = new Map<string, { n: number; reasons: Set<string> }>();
+    for (const l of logs) if (l.skipped && l.performed_on >= from) {
+      const e = rexes.find((x) => x.id === l.routine_exercise_id);
+      if (!e) continue;
+      const x = sk.get(e.id) ?? { n: 0, reasons: new Set<string>() };
+      x.n++; if (l.skip_reason) x.reasons.add(l.skip_reason);
+      sk.set(e.id, x);
+    }
+    for (const [id, x] of sk) {
+      const e = rexes.find((y) => y.id === id)!;
+      alerts.push({ tone: 'amber', title: `Salteó ${x.n === 1 ? '1 serie' : `${x.n} series`} de ${nm(e)}`, text: x.reasons.size ? `Motivo: “${[...x.reasons].join('”, “')}”.${[...x.reasons].some((r) => /dolor|molest|lesi/i.test(r)) ? ' Conviene preguntarle cómo sigue.' : ''}` : 'Sin motivo.' });
+    }
+    // KPIs
+    const trainDays = routine.days.filter((d) => d.exercises.length).length;
+    const daysThisWeek = c >= 1 ? new Set(thisWeekLogs.filter((l) => !l.skipped && l.reps).map((l) => l.performed_on)).size : 0;
+    const since28 = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
+    const recent = sessions.filter((s) => s.performed_on >= since28 && s.total_sets > 0);
+    const tot = recent.reduce((a, s) => a + s.total_sets, 0), dn = recent.reduce((a, s) => a + s.done_sets, 0);
+    const ms = measurements.filter((m) => m.weight != null);
+    const m1 = ms[ms.length - 1], m0 = ms[ms.length - 2];
+    return { alerts, hits, judged, evalWeek, trainDays, daysThisWeek, pct: tot ? Math.round((dn / tot) * 100) : null, m0, m1 };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, logs, sessions, measurements, routine, c]);
+
   return (
     <div className="stack-lg">
+      {/* ------- Para decidir esta semana ------- */}
       <section className="sheet stack">
         <div className="row between wrap">
           <div>
-            <h2 className="h-hand" style={{ margin: 0 }}>Plan de {N} semanas · {LEVEL_LABEL[level]}</h2>
-            <span className="type">{routine.name} · {c < 1 ? `arranca el ${fmtDate(start)}` : c > N ? 'terminado' : `semana ${c} de ${N}`}</span>
+            <h2 className="h-hand" style={{ margin: 0 }}>Para decidir esta semana</h2>
+            <span className="type">{routine.name} · {LEVEL_LABEL[level]} · {c < 1 ? `arranca el ${fmtDate(start)}` : c > N ? 'plan terminado' : `semana ${c} de ${N} · ${PHASE_LABEL[phases[c - 1].label]}`}</span>
           </div>
           <Link className="btn sm" href={`/profe/rutinas/${routine.id}`}>Editar rutina</Link>
         </div>
         <PlanStrip phases={phases} current={c >= 1 && c <= N ? c : 0} done={[...new Set([...actual.keys()].map((k) => Number(k.split(':')[1])))]} />
+
+        {c >= 1 && (
+          <div className="kpis">
+            <div className="kpi"><b>{decide.daysThisWeek} de {decide.trainDays}</b><small>días entrenados esta semana</small></div>
+            {decide.pct != null && <div className="kpi"><b>{decide.pct}%</b><small>de las series hechas en las últimas 4 semanas</small></div>}
+            {decide.judged > 0 && <div className="kpi"><b>{decide.hits} de {decide.judged}</b><small>ejercicios cumplieron {decide.evalWeek === c ? 'esta semana' : `la semana ${decide.evalWeek}`}</small></div>}
+            {decide.m1 && (
+              <div className="kpi">
+                <b>{decide.m0 ? `${Number(decide.m1.weight) - Number(decide.m0.weight) >= 0 ? '+' : ''}${fmtW(Math.round((Number(decide.m1.weight) - Number(decide.m0.weight)) * 10) / 10)} kg` : `${fmtW(Number(decide.m1.weight))} kg`}</b>
+                <small>{decide.m0 ? `peso corporal desde el ${fmtDate(decide.m0.measured_on)}` : `peso corporal (${fmtDate(decide.m1.measured_on)})`}</small>
+              </div>
+            )}
+          </div>
+        )}
+
+        {decide.alerts.length > 0 ? (
+          <ul className="todo">
+            {decide.alerts.map((a, i) => {
+              const nt = a.rex && a.week ? tg.get(`${a.rex.id}:${a.week}`) : undefined;
+              return (
+                <li key={i} className={a.tone}>
+                  <b>{a.title}</b>
+                  <p>{a.text}</p>
+                  {a.rex && (
+                    <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+                      {nt && a.week! >= Math.max(c, 1) && <button className="btn sm" onClick={() => setEditing({ rex: a.rex!, week: a.week!, t: nt })}>Editar semana {a.week}</button>}
+                      {a.change && <Link className="btn sm ghost" href={`/profe/rutinas/${routine.id}`}>Cambiar ejercicio</Link>}
+                      <button className="btn sm ghost" onClick={() => { setOpen(a.rex!.id); setTimeout(() => document.getElementById(`ex-${a.rex!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }}>Ver ejercicio</button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : c >= 1 ? <p className="notice green small" style={{ margin: 0 }}>Todo va según el plan: nada para decidir.</p> : null}
+
+        {lastCk && ckRes && (
+          <p className={`notice small ${ckRes.deload ? 'amber' : 'green'}`} style={{ margin: 0 }}>
+            Chequeo de la semana {lastCk.week}: {ckRes.yes} “sí” → {ckRes.deload ? 'semana de descarga' : 'sigue sin descarga'}.
+            {lastCk.answers.some(Boolean) && <> Marcó: {CHECKIN_QUESTIONS.filter((_, i) => lastCk.answers[i]).map((q) => q.replace(/[¿?]/g, '')).join(' · ')}.</>}
+            {ckRes.jointOnly && ' Sólo molestias articulares: conviene cambiar algún ejercicio.'}
+          </p>
+        )}
+
         {c <= N && (
-          <div className="row wrap" style={{ alignItems: 'center' }}>
+          <div className="approve">
             <div className="grow">
               <b>Semana {next}</b> <span className="type">({fmtDate(weekMonday(start, next))}) · {PHASE_LABEL[phases[next - 1].label]}</span>
               <div className="small muted">
@@ -111,20 +232,15 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
             </div>
           </div>
         )}
-        {lastCk && ckRes && (
-          <p className={`notice small ${ckRes.deload ? 'amber' : 'green'}`} style={{ margin: 0 }}>
-            Chequeo de la semana {lastCk.week}: {ckRes.yes} “sí” → {ckRes.deload ? 'semana de descarga' : 'sigue sin descarga'}.
-            {lastCk.answers.some(Boolean) && <> Marcó: {CHECKIN_QUESTIONS.filter((_, i) => lastCk.answers[i]).map((q) => q.replace(/[¿?]/g, '')).join(' · ')}.</>}
-            {ckRes.jointOnly && ' Sólo molestias articulares: conviene cambiar algún ejercicio.'}
-          </p>
-        )}
         {err && <p className="notice red" role="alert">{err}</p>}
       </section>
 
+      {/* ------- Ejercicios ------- */}
       <section className="sheet plain">
-        <h3 className="h-hand" style={{ marginTop: 0 }}>Objetivo vs. lo que hizo</h3>
+        <h2 className="h-hand" style={{ marginTop: 0 }}>Ejercicios</h2>
         <div className="row wrap small" style={{ gap: 10, marginBottom: 8 }}>
           <span><i className="dot g" /> cumplió</span><span><i className="dot a" /> no llegó</span><span><i className="dot r" /> no entrenó</span><span><i className="dot p" /> por venir (tocá para editar)</span>
+          <span className="muted">· Tocá un ejercicio para ver su gráfico y sus sesiones.</span>
         </div>
         <div className="plan-scroll">
           <table className="ledger plan-table">
@@ -140,35 +256,50 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
                   <tr><th colSpan={cols.length + 1} scope="colgroup" className="type" style={{ textAlign: 'left' }}>{d.title}</th></tr>
                   {d.exercises.map((e) => {
                     const model = modelOf(level, e);
+                    const isOpen = open === e.id;
                     return (
-                      <tr key={e.id}>
-                        <th scope="row" style={{ whiteSpace: 'normal', minWidth: 140 }}>{e.exercise.name}{model === 'manual' && <div className="type">manual</div>}</th>
-                        {model === 'manual' ? <td colSpan={cols.length} className="muted small">Lo manejás vos (sin objetivos semanales).</td> : cols.map((w) => {
-                          const row = tg.get(`${e.id}:${w}`);
-                          if (!row) return <td key={w} className="muted">—</td>;
-                          const t = toTarget(row);
-                          const cp = cellParts(t);
-                          const sets = (actual.get(`${e.id}:${w}`) ?? []).filter((l) => l.exercise_id === e.exercise_id);
-                          const editable = w >= Math.max(c, 1);
-                          const o = w <= c ? evaluate(t, model, sets.map((l) => ({ set_number: l.set_number, reps: l.reps, weight: l.weight == null ? null : Number(l.weight), skipped: l.skipped }))) : null;
-                          const st = !o ? 'p' : o.status === 'hit' ? 'g' : o.status === 'fail' ? (w === c ? 'p' : 'a') : (w === c ? 'p' : 'r');
-                          const did = o && o.status !== 'missed' ? `${fmtW(o.weight)}×${o.reps.join('/')}` : null;
-                          const body = (
-                            <>
-                              <b>{cp.w}</b>
-                              <small>{cp.scheme} · {KIND_SHORT[t.kind as TargetKind]}{row.source === 'trainer' ? ' ✎' : ''}</small>
-                              {did && <small>hizo {did}</small>}
-                            </>
-                          );
-                          return (
-                            <td key={w}>
-                              {editable
-                                ? <button type="button" className={`plan-cell st-${st}`} title={t.note} onClick={() => setEditing({ rex: e, week: w, t: row })} aria-label={`Editar ${e.exercise.name} semana ${w}`}>{body}</button>
-                                : <span className={`plan-cell st-${st}`} title={t.note}>{body}</span>}
+                      <Fragment key={e.id}>
+                        <tr id={`ex-${e.id}`}>
+                          <th scope="row" style={{ whiteSpace: 'normal', minWidth: 150 }}>
+                            <button type="button" className="ex-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)}>
+                              <span className="arrow" aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {e.exercise.name}
+                            </button>
+                            {model === 'manual' && <div className="type">manual</div>}
+                          </th>
+                          {model === 'manual' ? <td colSpan={cols.length} className="muted small">Lo manejás vos (sin objetivos semanales).</td> : cols.map((w) => {
+                            const row = tg.get(`${e.id}:${w}`);
+                            if (!row) return <td key={w} className="muted">—</td>;
+                            const t = toTarget(row);
+                            const cp = cellParts(t);
+                            const editable = w >= Math.max(c, 1);
+                            const o = outcome(e, w);
+                            const st = !o ? 'p' : o.status === 'hit' ? 'g' : o.status === 'fail' ? (w === c ? 'p' : 'a') : (w === c ? 'p' : 'r');
+                            const did = o && o.status !== 'missed' ? `${fmtW(o.weight)}×${o.reps.join('/')}` : null;
+                            const body = (
+                              <>
+                                <b>{cp.w}</b>
+                                <small>{cp.scheme} · {KIND_SHORT[t.kind as TargetKind]}{row.source === 'trainer' ? ' ✎' : ''}</small>
+                                {did && <small>hizo {did}</small>}
+                              </>
+                            );
+                            return (
+                              <td key={w}>
+                                {editable
+                                  ? <button type="button" className={`plan-cell st-${st}`} title={t.note} onClick={() => setEditing({ rex: e, week: w, t: row })} aria-label={`Editar ${e.exercise.name} semana ${w}`}>{body}</button>
+                                  : <span className={`plan-cell st-${st}`} title={t.note}>{body}</span>}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                        {isOpen && (
+                          <tr className="ex-detail-row">
+                            <td colSpan={cols.length + 1}>
+                              <ExerciseDetail rex={e} logs={logs} next={tg.get(`${e.id}:${next}`) ?? null} nextWeek={next} routineId={routine.id}
+                                onEdit={() => { const nt = tg.get(`${e.id}:${next}`); if (nt) setEditing({ rex: e, week: next, t: nt }); }} />
                             </td>
-                          );
-                        })}
-                      </tr>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </Fragment>
@@ -184,6 +315,45 @@ export default function PlanTracker({ plan, routine, logs }: { plan: PlanData; r
           onSave={async (v) => { if (await run(saveWeekTarget(plan.routineId, editing.rex.id, editing.week, v))) setEditing(null); }}
           onReset={async () => { if (await run(resetWeekTarget(plan.routineId, editing.rex.id, editing.week))) setEditing(null); }} />
       )}
+    </div>
+  );
+}
+
+/** Gráfico del peso por semana (con lo que viene) y las últimas sesiones de un ejercicio. */
+export function ExerciseDetail({ rex, logs, next, nextWeek, routineId, onEdit }: { rex: Rex; logs: SetLog[]; next: WeekTarget | null; nextWeek?: number; routineId: string; onEdit?: () => void }) {
+  const main = logs.filter((l) => l.routine_exercise_id === rex.id && l.exercise_id === rex.exercise_id);
+  const pts = weekly(main, 'peso');
+  const sess = sessionsOf(main).slice(0, 6);
+  const nw = next?.weight == null ? null : Number(next.weight);
+  return (
+    <div className="ex-detail">
+      <div style={{ minWidth: 0 }}>
+        {pts.length ? (
+          <LineChart data={pts} unit="kg" height={180} ariaLabel={`Peso máximo por semana de ${rex.exercise.name}`}
+            minSpan={Math.max(10, Math.max(...pts.map((p) => p.y), nw ?? 0) * 0.4)}
+            next={nw != null && next ? { y: nw, calm: nw < pts[pts.length - 1].y - 0.01, label: `sem. ${next.week}`, detail: `Semana ${next.week}: ${next.sets}×${next.reps}${next.reps_max ? `–${next.reps_max}` : ''}` } : undefined} />
+        ) : <p className="muted small">Todavía no hay series cargadas.</p>}
+        <p className="type muted" style={{ margin: '4px 0 0' }}>Peso más alto de cada semana. Punteado: lo que toca.</p>
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <h3 className="h-hand" style={{ fontSize: '1.4rem', margin: 0 }}>Últimas sesiones</h3>
+        {sess.length ? (
+          <table className="ledger sessions">
+            <tbody>
+              {sess.map((x) => (
+                <tr key={x.day}>
+                  <td className="type" style={{ whiteSpace: 'nowrap' }}>{fmtDate(x.day, { day: 'numeric', month: 'short' })}</td>
+                  <td className="ink" style={{ whiteSpace: 'normal' }}>{x.sets.map((l) => (l.reps ? setText(l.weight, l.reps) : 'salteada')).join(' · ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="muted small">Sin sesiones.</p>}
+        <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+          {onEdit && next && <button className="btn sm" onClick={onEdit}>Editar semana {nextWeek}</button>}
+          <Link className="btn sm ghost" href={`/profe/rutinas/${routineId}`}>Cambiar ejercicio</Link>
+        </div>
+      </div>
     </div>
   );
 }

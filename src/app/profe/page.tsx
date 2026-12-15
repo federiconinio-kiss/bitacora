@@ -105,7 +105,7 @@ export default async function TrainerHome() {
             {planAlerts.map((p) => (
               <li key={p.id} style={{ borderBottom: '1px solid var(--rule)', padding: '8px 0' }}>
                 <div className="row between wrap">
-                  <Link href={`/profe/alumnos/${p.id}?tab=seguimiento`}><b>{p.name}</b></Link>
+                  <Link href={`/profe/alumnos/${p.id}?tab=progreso`}><b>{p.name}</b></Link>
                   <span className="type">{p.week >= 1 && p.week <= p.weeks ? `semana ${p.week} de ${p.weeks}` : ''}</span>
                 </div>
                 {p.alerts.length ? (

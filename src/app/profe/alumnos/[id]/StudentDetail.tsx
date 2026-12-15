@@ -19,7 +19,7 @@ import Modal from '@/components/Modal';
 import RoutineView from '@/components/RoutineView';
 import { deleteStudent, sendAccessEmail, setStudentActive, setTempPassword } from '../../actions';
 
-type Tab = 'seguimiento' | 'rutinas' | 'historial' | 'nutricion' | 'datos';
+type Tab = 'progreso' | 'rutinas' | 'nutricion' | 'datos';
 
 export default function StudentDetail({ student, routines, logs, measurements, initialTab, trainingInfo, diets, foodLogs, checkins, sessions, exerciseNames, plan = null }: {
   student: Profile; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; initialTab: Tab; trainingInfo: TrainingInfo | null; diets: DietPlan[]; foodLogs: FoodLog[]; checkins: DietCheckin[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>;
@@ -123,15 +123,22 @@ export default function StudentDetail({ student, routines, logs, measurements, i
       </div>
 
       <div className="chips" role="tablist">
-        {((planRoutine ? ['seguimiento'] : []).concat(['rutinas', 'historial', 'nutricion', 'datos']) as Tab[]).map((t) => (
+        {(['progreso', 'rutinas', 'nutricion', 'datos'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t === 'seguimiento' ? 'Seguimiento semanal' : t === 'rutinas' ? 'Rutinas' : t === 'historial' ? 'Historial y medidas' : t === 'nutricion' ? 'Nutrición' : 'Datos y acceso'}
+            {t === 'progreso' ? 'Progreso' : t === 'rutinas' ? 'Rutinas' : t === 'nutricion' ? 'Nutrición' : 'Datos y acceso'}
           </button>
         ))}
       </div>
       {msg && <p className={`notice ${msg.ok ? 'green' : 'red'}`}>{msg.text}</p>}
 
-      {tab === 'seguimiento' && plan && planRoutine && <PlanTracker plan={plan} routine={planRoutine} logs={logs} />}
+      {tab === 'progreso' && (
+        <div className="stack-lg">
+          {plan && planRoutine
+            ? <PlanTracker plan={plan} routine={planRoutine} logs={logs} sessions={sessions} measurements={measurements} />
+            : <NoPlanSummary routines={routines} logs={logs} sessions={sessions} measurements={measurements} />}
+          <ProgressMore studentName={student.full_name || student.email} routines={routines} logs={logs} measurements={measurements} sessions={sessions} exerciseNames={exerciseNames} chartsOpen={!plan} />
+        </div>
+      )}
 
       {tab === 'rutinas' && (
         <div className="stack">
@@ -210,7 +217,6 @@ export default function StudentDetail({ student, routines, logs, measurements, i
         </div>
       )}
 
-      {tab === 'historial' && <TrainerHistory studentName={student.full_name || student.email} routines={routines} logs={logs} measurements={measurements} sessions={sessions} exerciseNames={exerciseNames} />}
 
       {tab === 'datos' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -246,29 +252,66 @@ export default function StudentDetail({ student, routines, logs, measurements, i
   );
 }
 
-function TrainerHistory({ studentName, routines, logs, measurements, sessions, exerciseNames }: { studentName: string; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string> }) {
+/** Sin plan: un resumen corto de constancia, series salteadas y peso corporal. */
+function NoPlanSummary({ routines, logs, sessions, measurements }: { routines: FullRoutine[]; logs: SetLog[]; sessions: WorkoutSession[]; measurements: Measurement[] }) {
+  const r = routines.find((x) => x.published) ?? routines[0];
+  const since7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const since28 = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
+  const days7 = new Set(logs.filter((l) => l.performed_on > since7 && !l.skipped && l.reps).map((l) => l.performed_on)).size;
+  const recent = sessions.filter((s) => s.performed_on >= since28 && s.total_sets > 0);
+  const tot = recent.reduce((a, s) => a + s.total_sets, 0), dn = recent.reduce((a, s) => a + s.done_sets, 0);
+  const ms = measurements.filter((m) => m.weight != null);
+  const m1 = ms[ms.length - 1], m0 = ms[ms.length - 2];
+  const skipped = sessions.filter((s) => s.performed_on > since7).flatMap((s) => s.summary?.skipped ?? []);
+  const trainDays = r ? r.days.filter((d) => d.exercises.length).length : 0;
+  return (
+    <section className="sheet stack">
+      <h2 className="h-hand" style={{ margin: 0 }}>Resumen</h2>
+      <p className="small muted" style={{ margin: 0 }}>Esta rutina no tiene plan semanal: la carga la subís vos con los pedidos de subida. Con un plan activo acá aparecen los objetivos de cada semana y los avisos para decidir.</p>
+      <div className="kpis">
+        <div className="kpi"><b>{days7}{trainDays ? ` de ${trainDays}` : ''}</b><small>días entrenados en los últimos 7 días</small></div>
+        {tot > 0 && <div className="kpi"><b>{Math.round((dn / tot) * 100)}%</b><small>de las series hechas en las últimas 4 semanas</small></div>}
+        {m1 && <div className="kpi"><b>{m0 ? `${Number(m1.weight) - Number(m0.weight) >= 0 ? '+' : ''}${(Math.round((Number(m1.weight) - Number(m0.weight)) * 10) / 10).toLocaleString('es-AR')} kg` : `${Number(m1.weight).toLocaleString('es-AR')} kg`}</b><small>{m0 ? `peso corporal desde el ${fmtDate(m0.measured_on)}` : 'peso corporal'}</small></div>}
+      </div>
+      {skipped.length > 0 && (
+        <ul className="todo">
+          {skipped.map((x, i) => <li key={i} className="amber"><b>Salteó {x.sets.length === 1 ? '1 serie' : `${x.sets.length} series`} de {x.exercise}</b><p>{x.reason ? `Motivo: “${x.reason}”.` : 'Sin motivo.'}</p></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Debajo del progreso: gráficos de todos los ejercicios, sesiones por día y medidas (plegados). */
+function ProgressMore({ studentName, routines, logs, measurements, sessions, exerciseNames, chartsOpen }: { studentName: string; routines: FullRoutine[]; logs: SetLog[]; measurements: Measurement[]; sessions: WorkoutSession[]; exerciseNames: Record<string, string>; chartsOpen: boolean }) {
   const [rid, setRid] = useState(routines.find((r) => r.published)?.id ?? routines[0]?.id ?? '');
-  const [tab, setTab] = useState<'dia' | 'ent' | 'med'>('dia');
   const dayTitles = useMemo(() => Object.fromEntries(routines.flatMap((r) => r.days.flatMap((d) => d.exercises.map((e) => [e.id, d.title])))), [routines]);
   const routine = routines.find((r) => r.id === rid);
   return (
-    <div className="stack-lg">
-      <div className="row wrap">
-        <div className="chips">
-          <button className={`chip ${tab === 'dia' ? 'on' : ''}`} onClick={() => setTab('dia')}>Por día</button>
-          <button className={`chip ${tab === 'ent' ? 'on' : ''}`} onClick={() => setTab('ent')}>Entrenamiento (semanal)</button>
-          <button className={`chip ${tab === 'med' ? 'on' : ''}`} onClick={() => setTab('med')}>Medidas (cada 2 semanas)</button>
+    <section className="sheet plain">
+      <details className="more" open={chartsOpen}>
+        <summary>{chartsOpen ? 'Ejercicios' : 'Gráficos de todos los ejercicios'} <span className="type">peso, volumen, reps y 1RM estimado</span></summary>
+        <div className="stack" style={{ marginTop: 10 }}>
+          {routines.length > 1 && (
+            <select className="select" style={{ width: 'auto', fontSize: '1.25rem' }} value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Rutina">
+              {routines.map((r) => <option key={r.id} value={r.id}>{r.name} ({fmtDate(r.start_date)})</option>)}
+            </select>
+          )}
+          {routine ? <TrainingHistory routine={routine} logs={logs} /> : <p className="muted">Sin rutinas.</p>}
         </div>
-        {tab === 'ent' && routines.length > 1 && (
-          <select className="select" style={{ width: 'auto', fontSize: '1.25rem' }} value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Rutina">
-            {routines.map((r) => <option key={r.id} value={r.id}>{r.name} ({fmtDate(r.start_date)})</option>)}
-          </select>
-        )}
-        <span className="tag ink">sólo lectura</span>
+      </details>
+      <details className="more">
+        <summary>Sesiones por día</summary>
+        <div style={{ marginTop: 10 }}><DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} /></div>
+      </details>
+      <details className="more">
+        <summary>Medidas <span className="type">cada 2 semanas</span></summary>
+        <div style={{ marginTop: 10 }}><MeasurementsHistory items={measurements} /></div>
+      </details>
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
         <PdfButton kind="history" label="Descargar historial (PDF)" data={{ studentName, logs, sessions, exerciseNames, dayTitles, measurements }} />
       </div>
-      {tab === 'dia' ? <DailyLog logs={logs} sessions={sessions} exerciseNames={exerciseNames} dayTitles={dayTitles} /> : tab === 'ent' ? (routine ? <TrainingHistory routine={routine} logs={logs} /> : <div className="sheet plain empty">Sin rutinas.</div>) : <MeasurementsHistory items={measurements} />}
-    </div>
+    </section>
   );
 }
 

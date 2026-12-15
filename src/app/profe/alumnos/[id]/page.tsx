@@ -47,7 +47,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       sessions={(sessions ?? []) as WorkoutSession[]}
       exerciseNames={exerciseNames}
       plan={plan}
-      initialTab={tab === 'historial' || tab === 'datos' || tab === 'nutricion' || (tab === 'seguimiento' && plan) ? tab : plan && !tab ? 'seguimiento' : 'rutinas'}
+      initialTab={tab === 'rutinas' || tab === 'datos' || tab === 'nutricion' ? tab : 'progreso'}
     />
   );
 }
