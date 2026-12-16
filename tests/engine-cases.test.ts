@@ -32,6 +32,9 @@ const CASES: [string, Scenario, Expect][] = [
   ['L9 muchas más reps que las pedidas', lin([[60, 8], [60, 8], [60, 8]]), { next: '65 × 3×5 (up)' }],
   ['L10 se traba dos semanas → descarga −10 %', lin([[60, 5], [60, 5], [60, 5]], [[65, 5], [65, 4], [65, 3]], [[65, 5], [65, 4], [65, 4]]), { next: '57.5 × 3×5 (deload)', says: /descarga −10 %/ }],
   ['L11 más peso con 1 rep menos no corre la base', lin([[60, 5], [67.5, 4], [67.5, 4]]), { next: '65 × 3×5 (up)' }],
+  ['L12 lejos de las reps → baja', lin([[60, 2], [60, 2], [60, 1]]), { next: '50 × 3×5 (adjust)', says: /bajá a 50 kg/ }],
+  ['L13 después de bajar, vuelve a subir', lin([[60, 2], [60, 2], [60, 1]], [[50, 5], [50, 5], [50, 5]]), { next: '55 × 3×5 (up)' }],
+  ['L14 a 2 reps de lo pedido no baja', lin([[60, 3], [60, 3], [60, 3]]), { next: '60 × 3×5 (keep)', notSays: /bajá/ }],
   // ---------- Ola ----------
   ['O1 cumple', ola([[35, 10], [35, 10], [35, 10]]), { next: '37.5 × 3×8 (up)', says: /Cumplido/ }],
   ['O2 todas las reps con menos peso (máquina ocupada)', ola([[30, 10], [30, 10], [30, 10]]), { next: '35 × 3×8 (keep)', says: /hoy usaste 30/, notSays: /No llegaste/ }],
@@ -41,6 +44,9 @@ const CASES: [string, Scenario, Expect][] = [
   ['O6 falla la última semana de la ola', ola([[35, 10], [35, 10], [35, 10]], [[37.5, 8], [37.5, 8], [37.5, 8]], [[40, 6], [40, 5], [40, 4]]), { next: '35 × 2×6 (deload)', says: /No cerraste la ola/, notSays: /repetís 40/ }],
   ['O7 más reps con el mismo peso', ola([[35, 14], [35, 13], [35, 12]]), { next: '37.5 × 3×8 (up)' }],
   ['O8 semana 1 floja, semana 2 cumple', ola([[30, 10], [30, 10], [30, 10]], [[35, 8], [35, 8], [35, 8]]), { next: '37.5 × 3×6 (up)' }],
+  ['O9 lejos de las reps → baja y la ola sigue desde ahí', ola([[35, 6], [35, 5], [35, 4]]), { next: '30 × 3×8 (adjust)', says: /bajá a 30 kg/ }],
+  ['O10 después de bajar, la ola sigue subiendo', ola([[35, 6], [35, 5], [35, 4]], [[30, 8], [30, 8], [30, 8]]), { next: '32.5 × 3×6 (up)' }],
+  ['O11 a 2 reps de lo pedido no baja', ola([[35, 8], [35, 8], [35, 7]]), { next: '35 × 3×8 (keep)', notSays: /bajá/ }],
   // ---------- Doble ----------
   ['D1 una serie con más peso + 3 al techo', dob([[15, 12], [12.5, 20], [12.5, 20], [12.5, 20]]), { next: '15 × 4×12–20 (up)', says: /Alcanza para subir/, notSays: /\+\d+ reps/ }],
   ['D2 3 de 4 al techo', dob([[12.5, 20], [12.5, 20], [12.5, 20], [12.5, 15]]), { next: '15 × 4×12–20 (up)', says: /3 de 4/ }],

@@ -75,11 +75,15 @@ const closeTxt = (sets: number, need: number) => (sets >= 3 ? `${need} reps en $
  * Doble progresión: peso para entrar en el piso del rango dejando ~1 en el tanque, a partir del 1RM estimado.
  * Redondea hacia abajo al salto del ejercicio y baja al menos un salto. Ej.: 25 × 7 (≈30,8) y rango 12–15 → 20 kg.
  */
-export function adjustDown(best: number, repMin: number, w: number, inc: number) {
+export function adjustDown(best: number, repMin: number, w: number, inc: number, rir = 1) {
   const step = inc > 0 ? inc : 2.5;
-  const x = Math.floor(best / (1 + (repMin + 1) / 30) / step + 1e-9) * step;
+  const x = Math.floor(best / (1 + (repMin + rir) / 30) / step + 1e-9) * step;
   return Math.max(step, Math.min(x, w - step));
 }
+/** El peso le queda pesado: doble, ninguna serie llega al piso del rango; lineal y ola, la mejor queda 3 reps o más abajo. */
+const isUnder = (model: Model, best: number, reps: number) => (model === 'doble' ? best < reps : best <= reps - 3);
+/** Reps en el tanque que se buscan al bajar el peso (como el consejo de esfuerzo de cada modelo). */
+const rirOf = (model: Model) => (model === 'doble' ? 1 : 2);
 const enough = (model: Model, nSets: number, ok: number, done: number) =>
   ok >= nSets || (model === 'doble' && nSets >= 3 && done >= nSets && ok >= nSets - 1);
 
@@ -266,9 +270,10 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   // Si hizo menos series que las pautadas pero todas (al menos 2) con más peso, también cuenta.
   const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
   // Doble: con el peso pautado no llegó al piso del rango en ninguna serie → el peso le queda pesado.
-  const atT = model === 'doble' && t.weight != null && t.kind !== 'deload' && t.kind !== 'taper' && !hit && dEff == null
+  // Lineal y ola: ni la mejor serie con el peso pautado llegó a 3 reps de lo pedido → también le queda pesado.
+  const atT = t.weight != null && !['deload', 'taper', 'amrap', 'max'].includes(t.kind) && !hit && dEff == null && (model === 'doble' || model === 'lineal' || model === 'ola')
     ? done.filter((l) => Math.abs(Number(l.weight ?? 0) - t.weight!) < 0.01) : [];
-  const under = atT.length && Math.max(...atT.map((l) => l.reps ?? 0)) < t.reps ? Math.max(...atT.map((l) => e1(t.weight!, l.reps ?? 0))) : null;
+  const under = atT.length && isUnder(model, Math.max(...atT.map((l) => l.reps ?? 0)), t.reps) ? Math.max(...atT.map((l) => e1(t.weight!, l.reps ?? 0))) : null;
   return {
     under,
     // Doble con todas las series más pesadas: ese pasa a ser su peso y se juzga con él (15 × 12 con 12,5 pautado
@@ -385,6 +390,11 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else if (po!.status === 'hit' && slow && inc < 5 && prev.kind === 'up') { failW = null; t = { ...prev, weight: w, kind: 'hold', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite una semana para que cueste menos y después sube (ya se trabó dos veces)` }; }
         else if (po!.status === 'hit' && po!.eff != null) { failW = null; t = { ...prev, weight: po!.eff + incNow, kind: 'up', note: `Cumplió al menos 2 series con ${fmtW(po!.eff)} kg (le tocaban ${fmtW(w)}): el peso pautado le quedó liviano, sigue desde ${fmtW(po!.eff)} kg, +${fmtW(incNow)} kg${topTxt(po!)}` }; }
         else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + incNow, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(incNow)} kg` }; }
+        else if (po!.under != null && w != null) {
+          failW = null;
+          const nw = adjustDown(po!.under, prev.reps, w, inc, 2);
+          t = { ...prev, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg para que salga con 2 en el tanque y desde ahí vuelve a subir` };
+        }
         else if (failW != null && w != null && Math.abs(failW - w) < 0.01) {
           failW = null; stalls++; lineBack = w;
           t = { ...prev, weight: inc >= 2.5 ? round25(w * 0.9) : roundW(w * 0.9), kind: 'deload', note: `Dos semanas sin completar ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: descarga −10 % y la semana siguiente vuelve a ${fmtW(w)} kg${stalls >= 3 ? '. Ya se trabó tres veces: conviene pasarlo a progresión de intermedio' : stalls === 2 ? '; desde ahí sube de a saltos más chicos' : ''}` };
@@ -452,6 +462,11 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
         if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up',
           note: lift > 0 ? `Cumplió al menos 2 series con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): el peso pautado le quedó liviano, la ola sigue desde ${fmtW(w)} kg, +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` };
+        else if (po!.under != null && w != null) {
+          const nw = adjustDown(po!.under, prev.reps, w, inc, 2);
+          waveStart = nw; // la ola se corre: la descarga y la ola siguiente parten de este peso
+          t = { weight: nw, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg y la ola sigue desde ahí` };
+        }
         else { t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
@@ -621,6 +636,15 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   const total = atW.reduce((s, x) => s + x.r, 0);
   const light = done.length - atW.length;
   const w = t.weight ?? Math.max(...done.map((x) => x.w));
+  // Le queda pesado: ni la mejor serie con el peso pautado se acercó a lo pedido → la próxima baja.
+  const atT0 = t.weight != null && !hit && (model === 'lineal' || model === 'ola' || model === 'doble') ? done.filter((x) => Math.abs(x.w - t.weight!) < 0.01) : [];
+  const heavy0 = model === 'doble' && t.weight != null ? done.filter((x) => x.w > t.weight! + 0.01).length : 0;
+  if (atT0.length && !(heavy0 >= 2 && heavy0 === done.length) && !(model === 'ola' && lastWaveStep) && isUnder(model, Math.max(...atT0.map((x) => x.r)), t.reps)) {
+    const nw = adjustDown(Math.max(...atT0.map((x) => e1(t.weight!, x.r))), t.reps, t.weight!, inc || 2.5, rirOf(model));
+    const range = model === 'doble' ? ` (${t.reps}–${need})` : '';
+    return { tone: 'a', title: `La próxima: bajá a ${fmtW(nw)} kg`,
+      text: `Con ${fmtW(t.weight)} kg ${model === 'doble' ? `no llegaste a ${t.reps} reps en ninguna serie` : `quedaste lejos de ${t.reps} reps`} (hiciste ${atT0.map((x) => x.r).join(', ')}). Con ${fmtW(nw)} kg vas a ${model === 'doble' ? `entrar en el rango${range} y desde ahí sumás reps` : 'poder hacerlas bien y desde ahí volvés a subir'}.` };
+  }
   if (more && !lastWaveStep) return more;
   // Lineal y ola: usó menos peso que el pautado. No cuenta como cumplido, pero la semana que viene vuelve al pautado (sube desde lo de hoy).
   if (!hit && light > 0 && (model === 'lineal' || (model === 'ola' && !lastWaveStep)) && t.weight != null) {
@@ -646,13 +670,6 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
       return enough('doble', t.sets, atD.filter((x) => x.r >= need).length, atD.length)
         ? { tone: 'g', title: `¡Techo cerrado con ${fmtW(dEff)} kg!${inc ? ` La próxima: ${fmtW(dEff + inc)} kg` : ' La próxima sube el peso'}`, text: `Cerraste ${need} reps con más peso que el pautado: subís desde ${fmtW(dEff)} kg y volvés a ${t.reps} reps.` }
         : { tone: 'g', title: `Subiste a ${fmtW(dEff)} kg: seguís con ese peso`, text: `La semana que viene vas con ${fmtW(dEff)} kg y sumás reps hasta cerrar ${closeTxt(t.sets, need)}. Ahí sube otra vez.` };
-    }
-    // Con el peso pautado no llegó al piso del rango en ninguna serie: le queda pesado.
-    const atT = t.weight != null ? done.filter((x) => Math.abs(x.w - t.weight!) < 0.01) : [];
-    if (!hit && atT.length && Math.max(...atT.map((x) => x.r)) < t.reps) {
-      const nw = adjustDown(Math.max(...atT.map((x) => e1(t.weight!, x.r))), t.reps, t.weight!, inc || 2.5);
-      return { tone: 'a', title: `La próxima: bajá a ${fmtW(nw)} kg`,
-        text: `Con ${fmtW(t.weight)} kg no llegaste a ${t.reps} reps en ninguna serie (hiciste ${atT.map((x) => x.r).join(', ')}). Con ${fmtW(nw)} kg vas a entrar en el rango (${t.reps}–${need}) y desde ahí sumás reps.` };
     }
     if (hit) {
       const nextW = t.weight != null && inc ? ` La próxima: ${fmtW(t.weight + inc)} kg` : ' La próxima sube el peso';

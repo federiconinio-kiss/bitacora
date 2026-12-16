@@ -146,7 +146,7 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
       }
       if (o.under != null && t.weight != null) {
         alerts.push({ tone: 'amber', title: `${nm(e)}: el peso le quedó pesado`, rex: e, week: w + 1,
-          text: `Pautado ${fmtW(Number(t.weight))} kg × ${t.reps}–${t.reps_max ?? t.reps}. Hizo ${sets}. No llegó a ${t.reps} reps en ninguna serie: la app baja el peso para que entre en el rango. ${nextTxt}` });
+          text: `Pautado ${fmtW(Number(t.weight))} kg × ${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}. Hizo ${sets}. ${modelOf(level, e) === 'doble' ? `No llegó a ${t.reps} reps en ninguna serie: la app baja el peso para que entre en el rango.` : `Quedó lejos de ${t.reps} reps: la app baja el peso para que salga con 2 en el tanque.`} ${nextTxt}` });
       }
       const prevO = w >= 2 ? outcome(e, w - 1) : null;
       if (o.status === 'fail' && prevO?.status === 'fail') {
