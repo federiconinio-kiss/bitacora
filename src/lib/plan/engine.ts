@@ -271,7 +271,10 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
   const under = atT.length && Math.max(...atT.map((l) => l.reps ?? 0)) < t.reps ? Math.max(...atT.map((l) => e1(t.weight!, l.reps ?? 0))) : null;
   return {
     under,
-    status: hit ? 'hit' : 'fail', weight, eff: dEff ?? effL, top, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
+    // Doble con todas las series más pesadas: ese pasa a ser su peso y se juzga con él (15 × 12 con 12,5 pautado
+    // no cierra el techo: sigue con 15 sumando reps).
+    status: (dEff != null ? enough('doble', t.sets, done.filter((l) => Number(l.weight ?? 0) >= dEff - 0.01 && (l.reps ?? 0) >= need).length, done.filter((l) => Number(l.weight ?? 0) >= dEff - 0.01).length) : hit) ? 'hit' : 'fail',
+    weight, eff: dEff ?? effL, top, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
     reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
   };
 }
@@ -409,7 +412,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const own = ref.o.eff != null && ref.t.weight != null ? ref.t.weight : null; // peso pautado que superó
         const prevReal = { reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow };
         if (ref.o.status === 'missed') t = { ...prevReal, weight: w, kind: 'repeat', note: 'No se hizo la semana pasada: repite' };
-        else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${ref.t.sets}×${cfg.rep_max} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
+        else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${closeTxt(ref.t.sets, cfg.rep_max)} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
         else if (ref.o.under != null && w != null) {
           const nw = adjustDown(ref.o.under, cfg.rep_min, w, inc);
           t = { ...prevReal, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg no llegó a ${cfg.rep_min} reps en ninguna serie: baja a ${fmtW(nw)} kg para trabajar dentro del rango (${cfg.rep_min}–${cfg.rep_max}) y desde ahí suma reps` };
@@ -620,7 +623,7 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   const w = t.weight ?? Math.max(...done.map((x) => x.w));
   if (more && !lastWaveStep) return more;
   // Lineal y ola: usó menos peso que el pautado. No cuenta como cumplido, pero la semana que viene vuelve al pautado (sube desde lo de hoy).
-  if (!hit && light > 0 && (model === 'lineal' || model === 'ola') && t.weight != null) {
+  if (!hit && light > 0 && (model === 'lineal' || (model === 'ola' && !lastWaveStep)) && t.weight != null) {
     const lw = Math.min(...done.map((x) => x.w));
     const allReps = done.length >= t.sets && done.every((x) => x.r >= t.reps);
     const which = light === done.length ? 'todas las series' : `${light === 1 ? '1 serie' : `${light} series`}`;
@@ -639,9 +642,9 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
     const heavy = t.weight != null ? done.map((x) => x.w).filter((x) => x > t.weight! + 0.01).sort((a, b) => b - a) : [];
     const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
     if (dEff != null) {
-      const top = done.filter((x) => x.w >= dEff - 0.01).sort((a, b) => b.w - a.w).slice(0, t.sets);
-      return top.every((x) => x.r >= need)
-        ? { tone: 'g', title: `¡Techo cerrado con ${fmtW(dEff)} kg!${inc ? ` La próxima: ${fmtW(dEff + inc)} kg` : ' La próxima sube el peso'}`, text: `Hiciste ${t.sets}×${need} con más peso que el pautado: subís desde ${fmtW(dEff)} kg y volvés a ${t.reps} reps.` }
+      const atD = done.filter((x) => x.w >= dEff - 0.01);
+      return enough('doble', t.sets, atD.filter((x) => x.r >= need).length, atD.length)
+        ? { tone: 'g', title: `¡Techo cerrado con ${fmtW(dEff)} kg!${inc ? ` La próxima: ${fmtW(dEff + inc)} kg` : ' La próxima sube el peso'}`, text: `Cerraste ${need} reps con más peso que el pautado: subís desde ${fmtW(dEff)} kg y volvés a ${t.reps} reps.` }
         : { tone: 'g', title: `Subiste a ${fmtW(dEff)} kg: seguís con ese peso`, text: `La semana que viene vas con ${fmtW(dEff)} kg y sumás reps hasta cerrar ${closeTxt(t.sets, need)}. Ahí sube otra vez.` };
     }
     // Con el peso pautado no llegó al piso del rango en ninguna serie: le queda pesado.
@@ -661,13 +664,19 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
     const lightTxt = light ? ` Las ${light === 1 ? 'reps de la serie' : `reps de las ${light} series`} con menos peso no cuentan.` : '';
     const gained = prevBySet ? repsGained(bySetOf(atW), prevBySet) : 0;
     if (gained > 0) return { tone: 'i', title: `+${gained} rep${gained > 1 ? 's' : ''} con ${fmtW(w)} kg. Seguís con ese peso`, text: `Cuando cierres ${closeTxt(t.sets, need)}, sube el peso.${lightTxt}` };
-    if (light) return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Bajaste el peso en ${light === 1 ? '1 serie' : `${light} series`}: para avanzar, sumá reps con ${fmtW(w)} kg.` };
+    if (light && light === done.length) {
+      const lw = Math.max(...done.map((x) => x.w));
+      return { tone: 'a', title: `La semana que viene: ${fmtW(w)} kg (hoy usaste ${fmtW(lw)})`, text: `Hiciste todas las series con menos peso que los ${fmtW(w)} kg pautados, y esas reps no cuentan. La semana que viene volvés a ${fmtW(w)} kg y sumás reps desde ahí.` };
+    }
+    if (light) return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Bajaste el peso en ${light === 1 ? '1 serie' : `${light} series`} y esas reps no cuentan. Para avanzar, sumá reps con ${fmtW(w)} kg.` };
     return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Sumá reps hasta cerrar ${closeTxt(t.sets, need)}.` };
   }
   if (hit) return lastWaveStep
     ? { tone: 'g', title: '¡Cerraste la ola!', text: 'Respondé el chequeo de 1 minuto en Mi plan: decide si la semana que viene descansás.' }
     : model === 'bloque' ? { tone: 'g', title: '¡Cumplido! Seguís el bloque como está planeado', text: 'La semana que viene te toca lo que marca el plan para este día.' }
     : { tone: 'g', title: '¡Cumplido! La semana que viene: más peso, menos reps', text: 'Así avanza la ola.' };
+  if (lastWaveStep && model === 'ola') return { tone: 'a', title: 'No cerraste la ola', text: `No llegaste a ${t.reps} en todas las series con ${fmtW(w)} kg. Respondé el chequeo de 1 minuto en Mi plan. La próxima ola arranca con el mismo peso que esta, sin subir.` };
+  if (model === 'ola') return { tone: 'a', title: `La semana que viene seguís con ${fmtW(w)} kg`, text: `No llegaste a ${t.reps} en todas las series: la ola sigue con el mismo peso (y menos reps).` };
   return { tone: 'a', title: `La semana que viene repetís ${fmtW(w)} kg`, text: 'No llegaste en todas las series: seguimos con el mismo peso.' };
 }
 
