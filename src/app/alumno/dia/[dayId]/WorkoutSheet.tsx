@@ -523,7 +523,9 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
               const reps = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.reps));
               const weights = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.weight));
               // Reps de cada serie de la sesión anterior hechas con el peso de esta semana (las de menos peso no se comparan).
-              const prevAt = prev.filter((l) => !l.skipped && l.reps != null && Number(l.weight ?? 0) >= (t.weight ?? 0) - 0.01);
+              // Tampoco las que hoy hace con menos peso que esa vez: más reps con menos peso no es progreso.
+              const prevAt = prev.filter((l) => !l.skipped && l.reps != null && Number(l.weight ?? 0) >= (t.weight ?? 0) - 0.01
+                && Number(l.weight ?? 0) <= (weights[l.set_number - 1] ?? t.weight ?? 0) + 0.01);
               const prevBySet = prevAt.length ? Object.fromEntries(prevAt.map((l) => [l.set_number, l.reps ?? 0])) as Record<number, number> : null;
               const v = liveVerdict(plan.level, model, t, reps, weights, prevBySet, plan.lastWaveStep, inc ?? 0);
               const f = feel[rex.id];
