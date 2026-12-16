@@ -597,6 +597,16 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   const light = done.length - atW.length;
   const w = t.weight ?? Math.max(...done.map((x) => x.w));
   if (more && !lastWaveStep) return more;
+  // Lineal y ola: usó menos peso que el pautado. No cuenta como cumplido, pero la semana que viene vuelve al pautado (sube desde lo de hoy).
+  if (!hit && light > 0 && (model === 'lineal' || model === 'ola') && t.weight != null) {
+    const lw = Math.min(...done.map((x) => x.w));
+    const allReps = done.length >= t.sets && done.every((x) => x.r >= t.reps);
+    const which = light === done.length ? 'todas las series' : `${light === 1 ? '1 serie' : `${light} series`}`;
+    return { tone: 'a', title: `La semana que viene: ${fmtW(t.weight)} kg (hoy usaste ${fmtW(lw)})`,
+      text: allReps
+        ? `Hiciste las ${t.reps} reps en todas las series, pero ${light === done.length ? `con ${fmtW(lw)} kg en vez de los ${fmtW(t.weight)} pautados` : `${which} con menos peso que los ${fmtW(t.weight)} kg pautados`}. Para que cuente tiene que salir con ${fmtW(t.weight)} kg: la semana que viene subís a ese peso.`
+        : `Usaste menos peso en ${which} y no llegaste a ${t.reps} en todas. La semana que viene volvés a los ${fmtW(t.weight)} kg pautados.` };
+  }
   if (model === 'lineal') {
     if (hit) return { tone: 'g', title: '¡Superado! La semana que viene sube el peso', text: `Completaste ${t.sets}×${t.reps} con ${fmtW(w)} kg.` };
     if (t.kind === 'keep') return { tone: 'r', title: 'La semana que viene: descarga −10 %', text: `Segunda semana sin llegar a ${t.reps} con ${fmtW(w)} kg. Bajamos un poco para recuperar y a la semana siguiente volvés a ${fmtW(w)} kg.` };
