@@ -407,6 +407,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         }
       }
     } else if (model === 'ola') {
+      // La ola se juzga por su última semana (la más pesada): si la cumple, una semana floja antes (fatiga, máquina
+      // ocupada) no frena la ola siguiente. Si no la cumple, la ola se trabó.
       // Si la semana pasada cumplió con más peso que el pautado, la ola entera se corre a ese peso (no vuelve atrás).
       const lift = po?.status === 'hit' && po.eff != null && prev?.weight != null && prev.kind !== 'deload' ? po.eff - prev.weight : 0;
       if (lift > 0 && waveStart != null) waveStart += lift;
@@ -427,7 +429,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
         if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up',
           note: lift > 0 ? `Cumplió al menos 2 series con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): el peso pautado le quedó liviano, la ola sigue desde ${fmtW(w)} kg, +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` };
-        else { waveClean = false; t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
+        else { t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
       }
     } else {
       // Bloques del avanzado (Helms, objetivo hipertrofia): acumulación, [descarga], intensificación, afinar y marcas.
