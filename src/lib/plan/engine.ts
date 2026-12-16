@@ -17,7 +17,7 @@ export const GOAL_LABEL: Record<Goal, string> = { hipertrofia: 'Hipertrofia / es
 export type Model = 'lineal' | 'ola' | 'doble' | 'bloque' | 'manual';
 export type ExKind = 'compuesto' | 'aislamiento' | 'otro';
 /** keep = repite porque no llegó; hold = el plan mantiene el peso a propósito (no es un fallo). */
-export type TargetKind = 'start' | 'up' | 'keep' | 'hold' | 'reps' | 'repeat' | 'deload' | 'taper' | 'amrap' | 'max';
+export type TargetKind = 'start' | 'up' | 'keep' | 'hold' | 'reps' | 'repeat' | 'adjust' | 'deload' | 'taper' | 'amrap' | 'max';
 
 export interface Target {
   weight: number | null;
@@ -50,6 +50,8 @@ export interface Outcome {
   eff?: number | null;
   /** Una serie suelta con todavía más peso (no alcanza para mover la base, pero conviene que el profe la mire). */
   top?: number | null;
+  /** Doble: con el peso pautado no llegó al piso del rango en ninguna serie → 1RM estimado de su mejor serie (para bajar el peso). */
+  under?: number | null;
 }
 /** Aviso de una serie suelta con más peso: no cambia el plan, queda para que el profe decida. */
 const topTxt = (o: Outcome) => (o.top != null ? `. También movió ${fmtW(o.top)} kg: si le resultó cómodo, el profe puede subirlo más` : '');
@@ -69,6 +71,15 @@ const setOk = (model: Model, tw: number, need: number, w: number, r: number) =>
  */
 /** "20 reps en 3 de 4 series" (o "2×20" con menos de 3 series): lo que le falta cerrar en doble progresión. */
 const closeTxt = (sets: number, need: number) => (sets >= 3 ? `${need} reps en ${sets - 1} de ${sets} series` : `${sets}×${need}`);
+/**
+ * Doble progresión: peso para entrar en el piso del rango dejando ~1 en el tanque, a partir del 1RM estimado.
+ * Redondea hacia abajo al salto del ejercicio y baja al menos un salto. Ej.: 25 × 7 (≈30,8) y rango 12–15 → 20 kg.
+ */
+export function adjustDown(best: number, repMin: number, w: number, inc: number) {
+  const step = inc > 0 ? inc : 2.5;
+  const x = Math.floor(best / (1 + (repMin + 1) / 30) / step + 1e-9) * step;
+  return Math.max(step, Math.min(x, w - step));
+}
 const enough = (model: Model, nSets: number, ok: number, done: number) =>
   ok >= nSets || (model === 'doble' && nSets >= 3 && done >= nSets && ok >= nSets - 1);
 
@@ -110,7 +121,7 @@ export const PHASE_HINT: Record<PhaseLabel, string> = {
 };
 /** Doble progresión: la meta concreta de la semana ("3×12 con 20 kg → sube a 22 kg"). */
 export function dobleGoal(t: Pick<Target, 'weight' | 'sets' | 'reps_max' | 'kind'>, inc: number) {
-  if (!t.reps_max || t.weight == null || !['start', 'up', 'reps', 'keep', 'repeat'].includes(t.kind)) return null;
+  if (!t.reps_max || t.weight == null || !['start', 'up', 'reps', 'keep', 'repeat', 'adjust'].includes(t.kind)) return null;
   const ofSets = t.sets >= 3 ? `${t.sets - 1} de las ${t.sets} series` : t.sets === 1 ? 'la serie' : `las ${t.sets} series`;
   return `Meta: ${t.reps_max} reps en ${ofSets} con ${fmtW(t.weight)} kg. Cuando lo logres, subís a ${fmtW(t.weight + inc)} kg.`;
 }
@@ -254,7 +265,12 @@ export function evaluate(t: Target, model: Model, logs: LogLite[]): Outcome {
     ? done.filter((l) => Number(l.weight ?? 0) > t.weight! + 0.01).map((l) => Number(l.weight ?? 0)).sort((a, b) => b - a) : [];
   // Si hizo menos series que las pautadas pero todas (al menos 2) con más peso, también cuenta.
   const dEff = heavy.length >= t.sets ? heavy[t.sets - 1] : heavy.length >= 2 && heavy.length === done.length ? heavy[heavy.length - 1] : null;
+  // Doble: con el peso pautado no llegó al piso del rango en ninguna serie → el peso le queda pesado.
+  const atT = model === 'doble' && t.weight != null && t.kind !== 'deload' && t.kind !== 'taper' && !hit && dEff == null
+    ? done.filter((l) => Math.abs(Number(l.weight ?? 0) - t.weight!) < 0.01) : [];
+  const under = atT.length && Math.max(...atT.map((l) => l.reps ?? 0)) < t.reps ? Math.max(...atT.map((l) => e1(t.weight!, l.reps ?? 0))) : null;
   return {
+    under,
     status: hit ? 'hit' : 'fail', weight, eff: dEff ?? effL, top, total: atW.reduce((s, l) => s + (l.reps ?? 0), 0),
     reps: done.map((l) => l.reps ?? 0), light: done.length - atW.length, bySet: bySetOf(atW.map((l) => ({ n: l.set_number, r: l.reps ?? 0 }))),
   };
@@ -394,6 +410,10 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const prevReal = { reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow };
         if (ref.o.status === 'missed') t = { ...prevReal, weight: w, kind: 'repeat', note: 'No se hizo la semana pasada: repite' };
         else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${ref.t.sets}×${cfg.rep_max} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
+        else if (ref.o.under != null && w != null) {
+          const nw = adjustDown(ref.o.under, cfg.rep_min, w, inc);
+          t = { ...prevReal, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg no llegó a ${cfg.rep_min} reps en ninguna serie: baja a ${fmtW(nw)} kg para trabajar dentro del rango (${cfg.rep_min}–${cfg.rep_max}) y desde ahí suma reps` };
+        }
         else if (own != null) t = { ...prevReal, weight: w, kind: 'up', note: `Hizo todas las series con ${fmtW(w)} kg (le tocaban ${fmtW(own)}): sigue con ${fmtW(w)} kg hasta cerrar ${closeTxt(setsNow, cfg.rep_max)}` };
         else {
           const before = reals.length >= 2 ? reals[reals.length - 2] : null;
@@ -542,7 +562,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
     if (model === 'doble' && assume === 'realistic' && !outcomes[k] && t.kind !== 'deload' && t.kind !== 'taper') {
       const top = t.reps_max ?? t.reps;
       const before = projReps;
-      projReps = t.kind === 'start' || t.kind === 'up' || projReps == null ? t.reps : Math.min(top, projReps + 1);
+      projReps = t.kind === 'start' || t.kind === 'up' || t.kind === 'adjust' || projReps == null ? t.reps : Math.min(top, projReps + 1);
       t = { ...t, proj: projReps, kind: t.kind === 'keep' && before != null && projReps > before ? 'reps' : t.kind };
     }
     if (model === 'ola' && (ph?.step ?? (level === 'principiante' ? (k - 1) % 3 : (k - 1) % 4)) === 0) { waveStart = t.weight ?? (outcomes[k]?.weight ?? null); waveClean = true; }
@@ -623,6 +643,13 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
       return top.every((x) => x.r >= need)
         ? { tone: 'g', title: `¡Techo cerrado con ${fmtW(dEff)} kg!${inc ? ` La próxima: ${fmtW(dEff + inc)} kg` : ' La próxima sube el peso'}`, text: `Hiciste ${t.sets}×${need} con más peso que el pautado: subís desde ${fmtW(dEff)} kg y volvés a ${t.reps} reps.` }
         : { tone: 'g', title: `Subiste a ${fmtW(dEff)} kg: seguís con ese peso`, text: `La semana que viene vas con ${fmtW(dEff)} kg y sumás reps hasta cerrar ${closeTxt(t.sets, need)}. Ahí sube otra vez.` };
+    }
+    // Con el peso pautado no llegó al piso del rango en ninguna serie: le queda pesado.
+    const atT = t.weight != null ? done.filter((x) => Math.abs(x.w - t.weight!) < 0.01) : [];
+    if (!hit && atT.length && Math.max(...atT.map((x) => x.r)) < t.reps) {
+      const nw = adjustDown(Math.max(...atT.map((x) => e1(t.weight!, x.r))), t.reps, t.weight!, inc || 2.5);
+      return { tone: 'a', title: `La próxima: bajá a ${fmtW(nw)} kg`,
+        text: `Con ${fmtW(t.weight)} kg no llegaste a ${t.reps} reps en ninguna serie (hiciste ${atT.map((x) => x.r).join(', ')}). Con ${fmtW(nw)} kg vas a entrar en el rango (${t.reps}–${need}) y desde ahí sumás reps.` };
     }
     if (hit) {
       const nextW = t.weight != null && inc ? ` La próxima: ${fmtW(t.weight + inc)} kg` : ' La próxima sube el peso';

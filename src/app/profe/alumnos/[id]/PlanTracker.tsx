@@ -144,6 +144,10 @@ export default function PlanTracker({ plan, routine, logs, sessions, measurement
         alerts.push({ tone: 'amber', title: `${nm(e)}: una serie con más peso`, rex: e, week: w + 1,
           text: `Pautado ${fmtW(t.weight == null ? null : Number(t.weight))} kg × ${t.reps}. Hizo ${sets}. Una sola serie no mueve el plan. ${nextTxt} Si le resultó cómodo, podés subirlo.` });
       }
+      if (o.under != null && t.weight != null) {
+        alerts.push({ tone: 'amber', title: `${nm(e)}: el peso le quedó pesado`, rex: e, week: w + 1,
+          text: `Pautado ${fmtW(Number(t.weight))} kg × ${t.reps}–${t.reps_max ?? t.reps}. Hizo ${sets}. No llegó a ${t.reps} reps en ninguna serie: la app baja el peso para que entre en el rango. ${nextTxt}` });
+      }
       const prevO = w >= 2 ? outcome(e, w - 1) : null;
       if (o.status === 'fail' && prevO?.status === 'fail') {
         alerts.push({ tone: 'red', title: `${nm(e)}: 2 semanas sin llegar al objetivo`, rex: e, week: w + 1, change: true,

@@ -7,7 +7,7 @@ type Dir = 'up' | 'reps' | 'wave' | 'same' | 'down' | 'test';
 /** Cómo cambia un ejercicio respecto de la semana anterior, para el resumen del alumno. */
 function dirOf(prev: Target, t: Target): Dir {
   if (t.kind === 'amrap' || t.kind === 'max') return 'test';
-  if (t.kind === 'deload' || t.kind === 'taper') return 'down';
+  if (t.kind === 'deload' || t.kind === 'taper' || t.kind === 'adjust') return 'down';
   if (t.kind === 'keep' || t.kind === 'repeat' || t.kind === 'hold') return 'same';
   if (t.kind === 'reps') return 'reps';
   const pw = prev.weight ?? 0, w = t.weight ?? 0;
@@ -28,6 +28,7 @@ function why(prev: Target, t: Target, dir: Dir, source: 'auto' | 'trainer', mode
   if (model === 'bloque' && t.kind === 'hold') return 'El plan mantiene el peso esta semana: consolidá.';
   if (dir === 'test') return t.kind === 'max' ? 'Semana de marcas: probás tu máximo.' : 'Hacé todas las reps que puedas con buena técnica.';
   if (dir === 'wave') return `Arranca otra ola: menos peso y más reps (${prev.reps} → ${t.reps}), para volver a subir.`;
+  if (t.kind === 'adjust') return `El peso te quedaba pesado: no llegabas a ${t.reps} reps. Bajás para trabajar dentro del rango y desde ahí sumás reps.`;
   if (dir === 'down') return t.kind === 'taper' ? 'Afinar: menos series para llegar fresco.' : /Dos semanas sin completar/.test(t.note) ? 'Descarga: dos semanas sin llegar. Bajás un poco y después volvés a ese peso.' : 'Semana de descarga: más liviano para recuperar.';
   if (t.kind === 'hold') return 'Repetís para que te cueste menos y después sube.';
   if (t.kind === 'repeat') return 'No se hizo la semana pasada: repetís.';
