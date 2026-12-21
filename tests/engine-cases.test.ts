@@ -7,6 +7,9 @@ import { run, fmtT, type Scenario, type Sets } from './harness.ts';
 const SQ = { name: 'Sentadilla libre', muscle_group: 'Cuádriceps', equipment: 'Barra', kind: 'compuesto' as const };
 const PH = { name: 'Press de hombros en máquina', muscle_group: 'Hombros', equipment: 'Máquina', kind: 'compuesto' as const };
 const EL = { name: 'Elevaciones laterales en polea', muscle_group: 'Hombros', equipment: 'Polea', kind: 'aislamiento' as const };
+const JU = { name: 'Jalón unilateral en polea', muscle_group: 'Espalda', equipment: 'Polea', kind: 'compuesto' as const };
+const JN = { name: 'Jalón al pecho agarre neutro', muscle_group: 'Espalda', equipment: 'Polea', kind: 'compuesto' as const };
+const PBM = { name: 'Press de banca con mancuernas', muscle_group: 'Pecho', equipment: 'Mancuernas', kind: 'compuesto' as const };
 const CF = { name: 'Curl femoral acostado', muscle_group: 'Isquiotibiales', equipment: 'Máquina', kind: 'aislamiento' as const };
 
 // Principiante, sentadilla 3×5 con 60 kg (lineal, +5).
@@ -17,6 +20,13 @@ const ola = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets:
 const dob = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets: 4, rep_min: 12, rep_max: 20, target_weight: 12.5, exercise: EL }, weeks });
 // Intermedio, curl femoral 3×12–15 con 25 kg (doble, +2,5).
 const dob3 = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets: 3, rep_min: 12, rep_max: 15, target_weight: 25, exercise: CF }, weeks });
+
+// Fede, 21/12: jalón unilateral 3×10–15 con 40 kg (ola 15 → 13 → 10, +5).
+const jun = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets: 3, rep_min: 10, rep_max: 15, target_weight: 40, increment: 5, exercise: JU }, weeks });
+// Fede, 21/12: jalón al pecho neutro 3×8–12 con 100 kg (ola 12 → 10 → 8, +5).
+const jne = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets: 3, rep_min: 8, rep_max: 12, target_weight: 100, increment: 5, exercise: JN }, weeks });
+// Fede, 21/12: press de banca con mancuernas 3×8–12 con 32,5 kg (ola, salto automático).
+const pbm = (...weeks: Sets[]): Scenario => ({ level: 'intermedio', cfg: { sets: 3, rep_min: 8, rep_max: 12, target_weight: 32.5, exercise: PBM }, weeks });
 
 type Expect = { next: string; says?: RegExp; notSays?: RegExp; status?: 'hit' | 'fail' };
 const CASES: [string, Scenario, Expect][] = [
@@ -37,16 +47,20 @@ const CASES: [string, Scenario, Expect][] = [
   ['L14 a 2 reps de lo pedido no baja', lin([[60, 3], [60, 3], [60, 3]]), { next: '60 × 3×5 (keep)', notSays: /bajá/ }],
   // ---------- Ola ----------
   ['O1 cumple', ola([[35, 10], [35, 10], [35, 10]]), { next: '37.5 × 3×8 (up)', says: /Cumplido/ }],
-  ['O2 todas las reps con menos peso (máquina ocupada)', ola([[30, 10], [30, 10], [30, 10]]), { next: '35 × 3×8 (keep)', says: /hoy usaste 30/, notSays: /No llegaste/ }],
-  ['O3 cumple 2 de 3', ola([[35, 10], [35, 10], [35, 8]]), { next: '35 × 3×8 (keep)', says: /seguís con 35 kg/ }],
+  ['O2 todas las reps con menos peso (máquina ocupada)', ola([[30, 10], [30, 10], [30, 10]]), { next: '35 × 3×10 (keep)', says: /hoy usaste 30/, notSays: /No llegaste/ }],
+  ['O3 cumple 2 de 3', ola([[35, 10], [35, 10], [35, 8]]), { next: '35 × 3×10 (keep)', says: /repetís 35 kg × 3×10/, notSays: /menos reps/ }],
   ['O4 dos series con más peso: la ola se corre', ola([[35, 10], [40, 10], [40, 10]]), { next: '42.5 × 3×8 (up)', says: /42,5 kg/ }],
   ['O5 cierra la ola → descarga', ola([[35, 10], [35, 10], [35, 10]], [[37.5, 8], [37.5, 8], [37.5, 8]], [[40, 6], [40, 6], [40, 6]]), { next: '35 × 2×6 (deload)', says: /Cerraste la ola/ }],
   ['O6 falla la última semana de la ola', ola([[35, 10], [35, 10], [35, 10]], [[37.5, 8], [37.5, 8], [37.5, 8]], [[40, 6], [40, 5], [40, 4]]), { next: '35 × 2×6 (deload)', says: /No cerraste la ola/, notSays: /repetís 40/ }],
   ['O7 más reps con el mismo peso', ola([[35, 14], [35, 13], [35, 12]]), { next: '37.5 × 3×8 (up)' }],
-  ['O8 semana 1 floja, semana 2 cumple', ola([[30, 10], [30, 10], [30, 10]], [[35, 8], [35, 8], [35, 8]]), { next: '37.5 × 3×6 (up)' }],
+  ['O8 semana 1 floja, semana 2 cumple', ola([[30, 10], [30, 10], [30, 10]], [[35, 10], [35, 10], [35, 10]]), { next: '37.5 × 3×6 (up)' }],
   ['O9 lejos de las reps → baja y la ola sigue desde ahí', ola([[35, 6], [35, 5], [35, 4]]), { next: '30 × 3×8 (adjust)', says: /bajá a 30 kg/ }],
   ['O10 después de bajar, la ola sigue subiendo', ola([[35, 6], [35, 5], [35, 4]], [[30, 8], [30, 8], [30, 8]]), { next: '32.5 × 3×6 (up)' }],
-  ['O11 a 2 reps de lo pedido no baja', ola([[35, 8], [35, 8], [35, 7]]), { next: '35 × 3×8 (keep)', notSays: /bajá/ }],
+  ['O11 a 2 reps de lo pedido no baja', ola([[35, 8], [35, 8], [35, 7]]), { next: '35 × 3×10 (keep)', notSays: /bajá/ }],
+  ['O12 Fede jalón unilateral: 40×15 y con 45 sólo 8 → no baja de 40', jun([[40, 15], [40, 15], [40, 15]], [[45, 8], [45, 8], [45, 8]]), { next: '40 × 3×15 (adjust)', says: /volvé a 40 kg × 15/, notSays: /35/ }],
+  ['O13 después de volver a 40, la ola siguiente arranca sin salto', jun([[40, 15], [40, 15], [40, 15]], [[45, 8], [45, 8], [45, 8]], [[40, 15], [40, 15], [40, 15]]), { next: '40 × 2×10 (deload)' }],
+  ['O14 Fede jalón neutro: 105 × 10, 8, 8 → repite 105 × 3×10', jne([[100, 12], [100, 12], [100, 12]], [[105, 10], [105, 8], [105, 8]]), { next: '105 × 3×10 (keep)', says: /repetís 105 kg × 3×10/, notSays: /menos reps|bajá/ }],
+  ['O15 Fede banca mancuernas: 37,5 × 3×10 con 35 pautado → 40 (no 39,5)', pbm([[32.5, 12], [32.5, 12], [32.5, 12]], [[37.5, 10], [37.5, 10], [37.5, 10]]), { next: '40 × 3×8 (up)', says: /La semana que viene: 40 kg/, notSays: /39,5/ }],
   // ---------- Doble ----------
   ['D1 una serie con más peso + 3 al techo', dob([[15, 12], [12.5, 20], [12.5, 20], [12.5, 20]]), { next: '15 × 4×12–20 (up)', says: /Alcanza para subir/, notSays: /\+\d+ reps/ }],
   ['D2 3 de 4 al techo', dob([[12.5, 20], [12.5, 20], [12.5, 20], [12.5, 15]]), { next: '15 × 4×12–20 (up)', says: /3 de 4/ }],

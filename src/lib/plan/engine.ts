@@ -84,6 +84,15 @@ export function adjustDown(best: number, repMin: number, w: number, inc: number,
 const isUnder = (model: Model, best: number, reps: number) => (model === 'doble' ? best < reps : best <= reps - 3);
 /** Reps en el tanque que se buscan al bajar el peso (como el consejo de esfuerzo de cada modelo). */
 const rirOf = (model: Model) => (model === 'doble' ? 1 : 2);
+/**
+ * Piso para bajar el peso: lo que completó la semana anterior a la que le quedó pesada. Bajar por debajo de eso
+ * sería un retroceso (ej.: hizo 40 × 15 y con 45 sólo 8 reps → vuelve a 40 × 15, no a 35).
+ */
+export interface Floor { w: number; r: number }
+export function floorOf(t: Target | null | undefined, o: Outcome | null | undefined): Floor | null {
+  if (!t || !o || o.status !== 'hit' || t.weight == null || ['deload', 'taper', 'amrap', 'max'].includes(t.kind)) return null;
+  return { w: o.eff ?? t.weight, r: t.reps };
+}
 const enough = (model: Model, nSets: number, ok: number, done: number) =>
   ok >= nSets || (model === 'doble' && nSets >= 3 && done >= nSets && ok >= nSets - 1);
 
@@ -159,12 +168,13 @@ export function autoModel(level: Level, e: ExInfo): Model {
 export function autoIncrement(model: Model, e: ExInfo): number {
   const iso = exKind(e) === 'aislamiento';
   const db = e.equipment === 'Mancuernas';
-  if (model === 'doble') return db ? 2 : 2.5;
-  // Principiante (Helms): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto; mancuernas, +2 (el mínimo disponible).
-  if (model === 'lineal') return db ? 2 : iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
+  // Mancuernas: de a 2,5 kg (12,5 · 15 · 17,5…), como las del gimnasio. Si van de a 2 kg, el profe lo cambia en el ejercicio.
+  if (model === 'doble') return 2.5;
+  // Principiante (Helms): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto.
+  if (model === 'lineal') return db || iso ? 2.5 : isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
   // Helms (intermedio, hipertrofia): +5 kg sentadilla, peso muerto, bisagras y prensa; +2,5 kg el resto.
-  if (model === 'ola') return db ? 2 : !iso && isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
-  if (model === 'bloque') return BASICS.test(e.name) ? 2.5 : db ? 2 : isLower(e) && e.equipment !== 'Barra' && e.equipment !== 'Polea' ? 5 : 2.5;
+  if (model === 'ola') return db ? 2.5 : !iso && isLower(e) && e.equipment !== 'Polea' ? 5 : 2.5;
+  if (model === 'bloque') return BASICS.test(e.name) ? 2.5 : db ? 2.5 : isLower(e) && e.equipment !== 'Barra' && e.equipment !== 'Polea' ? 5 : 2.5;
   return 2.5;
 }
 
@@ -374,6 +384,8 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
     const prev = out[k - 2];
     const po = prev ? res(k - 1, prev) : null;
     const base = (t: Target, o: Outcome | null) => t.weight ?? o?.weight ?? null; // si arrancó sin carga, la que usó
+    // Lo que completó la semana anterior a la pasada: si la pasada le quedó pesada, no baja de ahí.
+    const fl = k >= 3 ? floorOf(out[k - 3], res(k - 2, out[k - 3])) : null;
     let t: Target;
 
     if (model === 'lineal') {
@@ -390,10 +402,12 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         else if (po!.status === 'hit' && slow && inc < 5 && prev.kind === 'up') { failW = null; t = { ...prev, weight: w, kind: 'hold', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite una semana para que cueste menos y después sube (ya se trabó dos veces)` }; }
         else if (po!.status === 'hit' && po!.eff != null) { failW = null; t = { ...prev, weight: po!.eff + incNow, kind: 'up', note: `Cumplió al menos 2 series con ${fmtW(po!.eff)} kg (le tocaban ${fmtW(w)}): el peso pautado le quedó liviano, sigue desde ${fmtW(po!.eff)} kg, +${fmtW(incNow)} kg${topTxt(po!)}` }; }
         else if (po!.status === 'hit') { failW = null; t = { ...prev, weight: w == null ? null : w + incNow, kind: 'up', note: `Completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: +${fmtW(incNow)} kg` }; }
-        else if (po!.under != null && w != null) {
+        else if (po!.under != null && w != null && !(fl && fl.w >= w - 0.01)) {
           failW = null;
           const nw = adjustDown(po!.under, prev.reps, w, inc, 2);
-          t = { ...prev, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg para que salga con 2 en el tanque y desde ahí vuelve a subir` };
+          t = fl && nw < fl.w - 0.01
+            ? { ...prev, weight: fl.w, reps: fl.r, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: vuelve a ${fmtW(fl.w)} kg × ${fl.r}, lo que ya completó, y desde ahí vuelve a subir` }
+            : { ...prev, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg para que salga con 2 en el tanque y desde ahí vuelve a subir` };
         }
         else if (failW != null && w != null && Math.abs(failW - w) < 0.01) {
           failW = null; stalls++; lineBack = w;
@@ -423,9 +437,9 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const prevReal = { reps: cfg.rep_min, reps_max: cfg.rep_max, sets: setsNow };
         if (ref.o.status === 'missed') t = { ...prevReal, weight: w, kind: 'repeat', note: 'No se hizo la semana pasada: repite' };
         else if (ref.o.status === 'hit') t = { ...prevReal, weight: w == null ? null : w + inc, kind: 'up', note: `Cerró ${closeTxt(ref.t.sets, cfg.rep_max)} con ${fmtW(w)} kg: sube ${fmtW(inc)} kg y vuelve a ${cfg.rep_min} reps` };
-        else if (ref.o.under != null && w != null) {
-          const nw = adjustDown(ref.o.under, cfg.rep_min, w, inc);
-          t = { ...prevReal, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg no llegó a ${cfg.rep_min} reps en ninguna serie: baja a ${fmtW(nw)} kg para trabajar dentro del rango (${cfg.rep_min}–${cfg.rep_max}) y desde ahí suma reps` };
+        else if (ref.o.under != null && w != null && !(fl && fl.w >= w - 0.01)) {
+          const nw = Math.max(adjustDown(ref.o.under, cfg.rep_min, w, inc), fl?.w ?? 0);
+          t = { ...prevReal, weight: nw, kind: 'adjust', note: `Con ${fmtW(w)} kg no llegó a ${cfg.rep_min} reps en ninguna serie: ${fl && nw === fl.w ? `vuelve a ${fmtW(nw)} kg, el peso con el que ya cerraba el rango,` : `baja a ${fmtW(nw)} kg`} para trabajar dentro del rango (${cfg.rep_min}–${cfg.rep_max}) y desde ahí suma reps` };
         }
         else if (own != null) t = { ...prevReal, weight: w, kind: 'up', note: `Hizo todas las series con ${fmtW(w)} kg (le tocaban ${fmtW(own)}): sigue con ${fmtW(w)} kg hasta cerrar ${closeTxt(setsNow, cfg.rep_max)}` };
         else {
@@ -462,12 +476,21 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
         const incNow = stalls > 0 && inc >= 5 ? inc / 2 : inc; // Helms: después de trabarse, saltos más chicos
         if (po!.status === 'hit') t = { weight: w == null ? null : w + incNow, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'up',
           note: lift > 0 ? `Cumplió al menos 2 series con ${fmtW(w)} kg (le tocaban ${fmtW(prev.weight)}): el peso pautado le quedó liviano, la ola sigue desde ${fmtW(w)} kg, +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` : `Ola: +${fmtW(incNow)} kg y ${reps[step]} reps${topTxt(po!)}` };
-        else if (po!.under != null && w != null) {
+        else if (po!.under != null && w != null && !(fl && fl.w >= w - 0.01)) {
           const nw = adjustDown(po!.under, prev.reps, w, inc, 2);
-          waveStart = nw; // la ola se corre: la descarga y la ola siguiente parten de este peso
-          t = { weight: nw, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg y la ola sigue desde ahí` };
+          // La ola se trabó: la descarga y la ola siguiente parten del peso nuevo, sin salto (y después, saltos más chicos).
+          waveClean = false;
+          if (fl && nw < fl.w - 0.01) {
+            waveStart = fl.w;
+            t = { weight: fl.w, reps: fl.r, reps_max: null, sets: cfg.sets, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: el salto fue grande. Vuelve a ${fmtW(fl.w)} kg × ${fl.r}, lo que ya completó, y la ola sigue desde ahí` };
+          } else {
+            waveStart = nw;
+            t = { weight: nw, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'adjust', note: `Con ${fmtW(w)} kg quedó lejos de ${prev.reps} reps: baja a ${fmtW(nw)} kg y la ola sigue desde ahí` };
+          }
         }
-        else { t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: po!.status === 'missed' ? 'repeat' : 'keep', note: po!.status === 'missed' ? 'No se hizo la semana pasada: sigue la ola con el mismo peso' : 'No completó la semana pasada: sigue la ola con el mismo peso' }; }
+        else if (po!.status === 'missed') t = { weight: w, reps: reps[step], reps_max: null, sets: cfg.sets, kind: 'repeat', note: 'No se hizo la semana pasada: sigue la ola con el mismo peso' };
+        // Le faltaron pocas reps: repite el mismo objetivo (mismo peso y mismas reps) para que se vea si progresa.
+        else t = { weight: w, reps: prev.reps, reps_max: null, sets: cfg.sets, kind: 'keep', note: `No completó ${prev.sets}×${prev.reps} con ${fmtW(w)} kg: repite el mismo objetivo y, cuando lo complete, la ola sigue subiendo` };
       }
     } else {
       // Bloques del avanzado (Helms, objetivo hipertrofia): acumulación, [descarga], intensificación, afinar y marcas.
@@ -609,7 +632,7 @@ export const targetText = (t: Pick<Target, 'weight' | 'reps' | 'reps_max' | 'set
   t.kind === 'amrap' ? `${fmtW(t.weight)} kg × máx. reps` : t.kind === 'max' ? `1RM (referencia ${fmtW(t.weight)} kg)` : `${t.weight == null ? 'carga a elegir' : `${fmtW(t.weight)} kg`} × ${t.sets}×${t.reps}${t.reps_max && t.reps_max !== t.reps ? `–${t.reps_max}` : ''}`;
 
 /** Decisión al instante mientras carga las series (lo que pasaría la semana que viene). */
-export function liveVerdict(level: Level, model: Model, t: Target, reps: (number | null)[], weights: (number | null)[], prevBySet: Record<number, number> | null, lastWaveStep: boolean, inc = 0) {
+export function liveVerdict(level: Level, model: Model, t: Target, reps: (number | null)[], weights: (number | null)[], prevBySet: Record<number, number> | null, lastWaveStep: boolean, inc = 0, floor: Floor | null = null) {
   const done = reps.map((r, i) => ({ n: i + 1, r: r ?? 0, w: weights[i] ?? t.weight ?? 0 })).filter((x) => x.r > 0);
   if (t.kind === 'deload') return { tone: 'i', title: 'Semana de descarga', text: 'Tomalo liviano: sirve para recuperarte y volver más fuerte.' };
   if (t.kind === 'taper') return { tone: 'i', title: 'Semana para afinar', text: 'Pocas reps y livianas: llegás descansado a las marcas.' };
@@ -639,9 +662,17 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
   // Le queda pesado: ni la mejor serie con el peso pautado se acercó a lo pedido → la próxima baja.
   const atT0 = t.weight != null && !hit && (model === 'lineal' || model === 'ola' || model === 'doble') ? done.filter((x) => Math.abs(x.w - t.weight!) < 0.01) : [];
   const heavy0 = model === 'doble' && t.weight != null ? done.filter((x) => x.w > t.weight! + 0.01).length : 0;
-  if (atT0.length && !(heavy0 >= 2 && heavy0 === done.length) && !(model === 'ola' && lastWaveStep) && isUnder(model, Math.max(...atT0.map((x) => x.r)), t.reps)) {
-    const nw = adjustDown(Math.max(...atT0.map((x) => e1(t.weight!, x.r))), t.reps, t.weight!, inc || 2.5, rirOf(model));
+  if (atT0.length && !(heavy0 >= 2 && heavy0 === done.length) && !(model === 'ola' && lastWaveStep) && !(floor && floor.w >= t.weight! - 0.01) && isUnder(model, Math.max(...atT0.map((x) => x.r)), t.reps)) {
+    const nw0 = adjustDown(Math.max(...atT0.map((x) => e1(t.weight!, x.r))), t.reps, t.weight!, inc || 2.5, rirOf(model));
     const range = model === 'doble' ? ` (${t.reps}–${need})` : '';
+    const hiciste = atT0.map((x) => x.r).join(', ');
+    // No baja de lo que ya completó la semana anterior: eso sería un retroceso.
+    if (floor && nw0 < floor.w - 0.01) return model === 'doble'
+      ? { tone: 'a', title: `La próxima: volvé a ${fmtW(floor.w)} kg`,
+          text: `Con ${fmtW(t.weight)} kg no llegaste a ${t.reps} reps en ninguna serie (hiciste ${hiciste}). Volvés a ${fmtW(floor.w)} kg, el peso con el que ya cerrabas el rango, y sumás reps hasta cerrar ${closeTxt(t.sets, need)}. Ahí sube otra vez.` }
+      : { tone: 'a', title: `La próxima: volvé a ${fmtW(floor.w)} kg × ${floor.r}`,
+          text: `Con ${fmtW(t.weight)} kg quedaste lejos de ${t.reps} reps (hiciste ${hiciste}): el salto fue grande. Volvés a lo que ya completaste (${fmtW(floor.w)} kg × ${floor.r}) para afianzarlo, y desde ahí ${model === 'ola' ? 'la ola vuelve a subir' : 'volvés a subir'}.` };
+    const nw = nw0;
     return { tone: 'a', title: `La próxima: bajá a ${fmtW(nw)} kg`,
       text: `Con ${fmtW(t.weight)} kg ${model === 'doble' ? `no llegaste a ${t.reps} reps en ninguna serie` : `quedaste lejos de ${t.reps} reps`} (hiciste ${atT0.map((x) => x.r).join(', ')}). Con ${fmtW(nw)} kg vas a ${model === 'doble' ? `entrar en el rango${range} y desde ahí sumás reps` : 'poder hacerlas bien y desde ahí volvés a subir'}.` };
   }
@@ -693,7 +724,11 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
     : model === 'bloque' ? { tone: 'g', title: '¡Cumplido! Seguís el bloque como está planeado', text: 'La semana que viene te toca lo que marca el plan para este día.' }
     : { tone: 'g', title: '¡Cumplido! La semana que viene: más peso, menos reps', text: 'Así avanza la ola.' };
   if (lastWaveStep && model === 'ola') return { tone: 'a', title: 'No cerraste la ola', text: `No llegaste a ${t.reps} en todas las series con ${fmtW(w)} kg. Respondé el chequeo de 1 minuto en Mi plan. La próxima ola arranca con el mismo peso que esta, sin subir.` };
-  if (model === 'ola') return { tone: 'a', title: `La semana que viene seguís con ${fmtW(w)} kg`, text: `No llegaste a ${t.reps} en todas las series: la ola sigue con el mismo peso (y menos reps).` };
+  if (model === 'ola') {
+    const miss = Math.max(0, t.sets * t.reps - atW.reduce((s, x) => s + Math.min(x.r, t.reps), 0));
+    return { tone: 'a', title: `La semana que viene repetís ${fmtW(w)} kg × ${t.sets}×${t.reps}`,
+      text: `Te faltaron ${miss} rep${miss === 1 ? '' : 's'} (hiciste ${done.map((x) => x.r).join(', ')}). Repetís el mismo objetivo para ver cuánto sumás: cuando completes las ${t.sets} series de ${t.reps}, la ola sigue subiendo.` };
+  }
   return { tone: 'a', title: `La semana que viene repetís ${fmtW(w)} kg`, text: 'No llegaste en todas las series: seguimos con el mismo peso.' };
 }
 

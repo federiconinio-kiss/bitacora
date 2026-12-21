@@ -28,7 +28,7 @@ export const HELMS: Record<Goal, Record<Level, HelmsRec>> = {
       volumen: '10–12 series semanales por grupo muscular.',
       reps: 'Alrededor de 2/3 del volumen en 6–12 reps y el resto en rangos más altos (12–15) o más bajos.',
       esfuerzo: 'Compuestos lejos del fallo (RPE 5–8, quedan 2–5 reps); aislamientos más cerca (RPE 7–10).',
-      progresion: 'Lineal en todos los ejercicios, cada sesión por su cuenta: +5 kg en sentadilla, peso muerto, bisagras y prensa; +2,5 kg en el resto (con mancuernas, +2).',
+      progresion: 'Lineal en todos los ejercicios, cada sesión por su cuenta: +5 kg en sentadilla, peso muerto, bisagras y prensa; +2,5 kg en el resto (también con mancuernas).',
       descarga: 'Sin descargas programadas: dos semanas sin completar → −10 % y volver al peso donde se trabó.',
       plantilla: 'hipertrofia-principiante',
     },
@@ -92,7 +92,7 @@ export function planLogic(level: Level, goal: Goal): { profe: string[]; alumno: 
   if (level === 'principiante') {
     return {
       profe: [
-        'Todos los ejercicios (compuestos y aislamientos): progresión lineal, cada sesión por su cuenta. Si completa todas las series y reps, la semana siguiente sube +5 kg (sentadilla, peso muerto, bisagras, prensa) o +2,5 kg (el resto; con mancuernas, +2). Series y reps no cambian.',
+        'Todos los ejercicios (compuestos y aislamientos): progresión lineal, cada sesión por su cuenta. Si completa todas las series y reps, la semana siguiente sube +5 kg (sentadilla, peso muerto, bisagras, prensa) o +2,5 kg (el resto, también con mancuernas). Series y reps no cambian.',
         'Si no completa, repite el peso. Dos semanas seguidas sin completar: baja un 10 % y a la semana siguiente vuelve al peso donde se trabó.',
         'Si se vuelve a trabar, sigue con saltos a la mitad (o sube cada 2 semanas si no hay discos chicos). Al tercer estancamiento conviene pasarlo a intermedio.',
         goal === 'fuerza'

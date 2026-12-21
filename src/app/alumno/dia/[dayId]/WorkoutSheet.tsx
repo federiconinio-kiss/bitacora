@@ -15,10 +15,10 @@ import { SKIP_REASONS, dayProgress, finishSession, fmtDuration, startSession, wr
 import { IconCheck, IconSwap } from '@/components/Icons';
 import { KIND_SHORT } from '@/lib/plan/view';
 import { exLabels, supersets, type SupersetInfo } from '@/lib/superset';
-import { dobleGoal, effortTip, feelAdvice, liveVerdict, targetText, type Level, type Model, type Target } from '@/lib/plan/engine';
+import { dobleGoal, effortTip, feelAdvice, liveVerdict, targetText, type Floor, type Level, type Model, type Target } from '@/lib/plan/engine';
 
 /** Objetivos de la semana del plan para este día (null = rutina sin plan o fuera de las semanas). */
-export interface DayPlan { level: Level; week: number; weeks: number; lastWaveStep: boolean; items: Record<string, { t: Target; model: Model; inc?: number }> }
+export interface DayPlan { level: Level; week: number; weeks: number; lastWaveStep: boolean; items: Record<string, { t: Target; model: Model; inc?: number; floor?: Floor | null }> }
 type Feel = 'sobrado' | 'justo' | 'limite';
 
 type Day = FullRoutine['days'][number];
@@ -518,7 +518,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
             </div>
             {rex.notes && <p className="note-hand" style={{ margin: '8px 0 0' }}>{rex.notes}</p>}
             {plan?.items[rex.id] && !isSwap && (() => {
-              const { t, model, inc } = plan.items[rex.id];
+              const { t, model, inc, floor } = plan.items[rex.id];
               const meta = model === 'doble' && inc ? dobleGoal(t, inc) : null;
               const reps = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.reps));
               const weights = Array.from({ length: rex.sets }, (_, i) => num(cells[key(rex.id, i + 1)]?.weight));
@@ -527,7 +527,7 @@ export default function WorkoutSheet({ studentId, routineId, date, day, initial,
               const prevAt = prev.filter((l) => !l.skipped && l.reps != null && Number(l.weight ?? 0) >= (t.weight ?? 0) - 0.01
                 && Number(l.weight ?? 0) <= (weights[l.set_number - 1] ?? t.weight ?? 0) + 0.01);
               const prevBySet = prevAt.length ? Object.fromEntries(prevAt.map((l) => [l.set_number, l.reps ?? 0])) as Record<number, number> : null;
-              const v = liveVerdict(plan.level, model, t, reps, weights, prevBySet, plan.lastWaveStep, inc ?? 0);
+              const v = liveVerdict(plan.level, model, t, reps, weights, prevBySet, plan.lastWaveStep, inc ?? 0, floor ?? null);
               const f = feel[rex.id];
               const adv = f ? feelAdvice(f, weights[0] ?? t.weight) : null;
               const showFeel = plan.level === 'avanzado' && reps[0] != null && !['deload', 'taper', 'amrap', 'max'].includes(t.kind);

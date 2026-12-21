@@ -1,7 +1,7 @@
 // Corre sesiones (semana por semana) contra el motor real: lo que ve el alumno al terminar cada ejercicio
 // y lo que le toca la semana siguiente. Lo usan las pruebas de casos reales (engine-cases.test.ts).
 import {
-  computePhases, evaluate, incrementOf, liveVerdict, modelOf, simulate,
+  computePhases, evaluate, floorOf, incrementOf, liveVerdict, modelOf, simulate,
   type Level, type Outcome, type RexCfg, type Target,
 } from '../src/lib/plan/engine.ts';
 
@@ -30,7 +30,7 @@ export function run(s: Scenario): Result {
     const prevAt = prev ? prev.map(([w, r], j) => ({ n: j + 1, w, r })).filter((x) => x.r > 0 && x.w >= (t.weight ?? 0) - 0.01 && x.w <= (sets[x.n - 1]?.[0] ?? t.weight ?? 0) + 0.01) : [];
     const prevBySet = prevAt.length ? Object.fromEntries(prevAt.map((x) => [x.n, x.r])) : null;
     const lastWaveStep = model === 'ola' && phases[k - 1]?.step === 2;
-    const verdict = liveVerdict(s.level, model, t, sets.map(([, r]) => r || null), sets.map(([w]) => w), prevBySet, lastWaveStep, inc);
+    const verdict = liveVerdict(s.level, model, t, sets.map(([, r]) => r || null), sets.map(([w]) => w), prevBySet, lastWaveStep, inc, i > 0 ? floorOf(steps[i - 1].target, outcomes[k - 1]) : null);
     const o = evaluate(t, model, sets.map(([w, r], j) => ({ set_number: j + 1, weight: w, reps: r || null, skipped: !r })));
     outcomes[k] = o;
     steps.push({ week: k, target: t, verdict, status: o.status });

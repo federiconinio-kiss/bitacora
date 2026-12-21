@@ -6,7 +6,7 @@ import type { ProgressionRequest, SetLog, WorkoutSession } from '@/lib/types';
 import { DAYS, todayISO } from '@/lib/utils';
 import { IconBack } from '@/components/Icons';
 import WorkoutSheet, { type DayPlan } from './WorkoutSheet';
-import { incrementOf } from '@/lib/plan/engine';
+import { evaluate, floorOf, incrementOf } from '@/lib/plan/engine';
 import { loadPlan, planWeekOf } from '@/lib/plan/load';
 
 export default async function DayPage({ params, searchParams }: { params: Promise<{ dayId: string }>; searchParams: Promise<{ fecha?: string }> }) {
@@ -36,7 +36,16 @@ export default async function DayPage({ params, searchParams }: { params: Promis
   if (plan && week >= 1 && week <= plan.weeks) {
     const items = plan.forWeek(week);
     const ph = plan.phases[week - 1];
-    dayPlan = { level: plan.level, week, weeks: plan.weeks, lastWaveStep: !!ph?.checkin, items: Object.fromEntries(Object.entries(items).map(([k, v]) => { const rx = day.exercises.find((e) => e.id === k); return [k, { t: v.t, model: v.model, inc: rx ? incrementOf(plan.level, rx) : 0 }]; })) };
+    const before = week > 1 ? plan.forWeek(week - 1) : {};
+    // Lo que completó la semana pasada: si hoy le queda pesado, la app no le propone bajar de ahí.
+    const floorFor = (id: string, model: (typeof items)[string]['model']) => {
+      const pt = before[id]?.t;
+      const ls = ((logs ?? []) as SetLog[]).filter((l) => l.routine_exercise_id === id && planWeekOf(plan, l.performed_on) === week - 1);
+      if (!pt || !ls.length) return null;
+      const last = ls.reduce((m, l) => (l.performed_on > m ? l.performed_on : m), ls[0].performed_on);
+      return floorOf(pt, evaluate(pt, model, ls.filter((l) => l.performed_on === last).map((l) => ({ ...l, weight: l.weight == null ? null : Number(l.weight) }))));
+    };
+    dayPlan = { level: plan.level, week, weeks: plan.weeks, lastWaveStep: !!ph?.checkin, items: Object.fromEntries(Object.entries(items).map(([k, v]) => { const rx = day.exercises.find((e) => e.id === k); return [k, { t: v.t, model: v.model, inc: rx ? incrementOf(plan.level, rx) : 0, floor: floorFor(k, v.model) }]; })) };
     shownDay = {
       ...day,
       exercises: day.exercises.map((e) => {
