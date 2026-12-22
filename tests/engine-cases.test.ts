@@ -35,7 +35,7 @@ const CASES: [string, Scenario, Expect][] = [
   ['L2 falta 1 rep', lin([[60, 5], [60, 5], [60, 4]]), { next: '60 × 3×5 (keep)', says: /repetís 60 kg/ }],
   ['L3 dos series con más peso', lin([[60, 5], [65, 5], [65, 5]]), { next: '70 × 3×5 (up)', says: /La semana que viene: 70 kg/ }],
   ['L4 una sola serie con más peso no mueve la base', lin([[60, 5], [60, 5], [70, 5]]), { next: '65 × 3×5 (up)' }],
-  ['L5 todas las reps pero con menos peso', lin([[55, 5], [55, 5], [55, 5]]), { next: '60 × 3×5 (keep)', says: /hoy usaste 55/, notSays: /No llegaste a 5/ }],
+  ['L5 todas las reps pero con menos peso', lin([[55, 5], [55, 5], [55, 5]]), { next: '60 × 3×5 (keep)', says: /Hoy usaste 55 kg/, notSays: /No llegaste a 5|Para que cuente|no cuenta/ }],
   ['L6 una serie con menos peso', lin([[60, 5], [60, 5], [55, 5]]), { next: '60 × 3×5 (keep)', says: /1 serie con menos peso/ }],
   ['L7 menos peso y menos reps', lin([[55, 5], [55, 4], [55, 3]]), { next: '60 × 3×5 (keep)', says: /hoy usaste 55/ }],
   ['L8 sólo 2 de 3 series', lin([[60, 5], [60, 5], [60, 0]]), { next: '60 × 3×5 (keep)', status: 'fail' }],
@@ -47,7 +47,7 @@ const CASES: [string, Scenario, Expect][] = [
   ['L14 a 2 reps de lo pedido no baja', lin([[60, 3], [60, 3], [60, 3]]), { next: '60 × 3×5 (keep)', notSays: /bajá/ }],
   // ---------- Ola ----------
   ['O1 cumple', ola([[35, 10], [35, 10], [35, 10]]), { next: '37.5 × 3×8 (up)', says: /Cumplido/ }],
-  ['O2 todas las reps con menos peso (máquina ocupada)', ola([[30, 10], [30, 10], [30, 10]]), { next: '35 × 3×10 (keep)', says: /hoy usaste 30/, notSays: /No llegaste/ }],
+  ['O2 todas las reps con menos peso (máquina ocupada)', ola([[30, 10], [30, 10], [30, 10]]), { next: '35 × 3×10 (keep)', says: /Buen trabajo.*Hoy usaste 30 kg/s, notSays: /No llegaste|Para que cuente|no cuenta/ }],
   ['O3 cumple 2 de 3', ola([[35, 10], [35, 10], [35, 8]]), { next: '35 × 3×10 (keep)', says: /repetís 35 kg × 3×10/, notSays: /menos reps/ }],
   ['O4 dos series con más peso: la ola se corre', ola([[35, 10], [40, 10], [40, 10]]), { next: '42.5 × 3×8 (up)', says: /42,5 kg/ }],
   ['O5 cierra la ola → descarga', ola([[35, 10], [35, 10], [35, 10]], [[37.5, 8], [37.5, 8], [37.5, 8]], [[40, 6], [40, 6], [40, 6]]), { next: '35 × 2×6 (deload)', says: /Cerraste la ola/ }],

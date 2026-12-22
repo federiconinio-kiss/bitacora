@@ -447,7 +447,7 @@ export function simulate({ level, cfg, phases, upto, fixed = {}, outcomes = {}, 
           const same = before && before.o.status !== 'missed' && dbase(before.t, before.o) === w;
           const more = !same ? 0 : ref.o.bySet && before!.o.bySet ? repsGained(ref.o.bySet, before!.o.bySet) : ref.o.total - before!.o.total;
           const light = ref.o.light ?? 0;
-          const lightTxt = light ? ` (bajó el peso en ${light} serie${light > 1 ? 's' : ''}: esas reps no cuentan)` : '';
+          const lightTxt = light ? ` (bajó el peso en ${light} serie${light > 1 ? 's' : ''}: para subir se miran las de ${fmtW(w)} kg)` : '';
           t = more > 0
             ? { ...prevReal, weight: w, kind: 'reps', note: `Sumó ${more} rep${more > 1 ? 's' : ''} con ${fmtW(w)} kg${lightTxt}: sigue con ese peso hasta cerrar ${closeTxt(setsNow, cfg.rep_max)}` }
             : { ...prevReal, weight: w, kind: 'keep', note: `${light ? `Bajó el peso en ${light} serie${light > 1 ? 's' : ''}` : 'No sumó reps'}: sigue con ${fmtW(w)} kg hasta cerrar ${closeTxt(setsNow, cfg.rep_max)}` };
@@ -682,10 +682,12 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
     const lw = Math.min(...done.map((x) => x.w));
     const allReps = done.length >= t.sets && done.every((x) => x.r >= t.reps);
     const which = light === done.length ? 'todas las series' : `${light === 1 ? '1 serie' : `${light} series`}`;
-    return { tone: 'a', title: `La semana que viene: ${fmtW(t.weight)} kg (hoy usaste ${fmtW(lw)})`,
-      text: allReps
-        ? `Hiciste las ${t.reps} reps en todas las series, pero ${light === done.length ? `con ${fmtW(lw)} kg en vez de los ${fmtW(t.weight)} pautados` : `${which} con menos peso que los ${fmtW(t.weight)} kg pautados`}. Para que cuente tiene que salir con ${fmtW(t.weight)} kg: la semana que viene subís a ese peso.`
-        : `Usaste menos peso en ${which} y no llegaste a ${t.reps} en todas. La semana que viene volvés a los ${fmtW(t.weight)} kg pautados.` };
+    // Tono: el esfuerzo de hoy vale; sólo se aclara con qué peso sigue el plan.
+    return allReps
+      ? { tone: 'a', title: `¡Buen trabajo! La semana que viene: ${fmtW(t.weight)} kg`,
+          text: `Completaste las ${t.reps} reps en todas las series. ${light === done.length ? `Hoy usaste ${fmtW(lw)} kg y el plan pedía ${fmtW(t.weight)}` : `Hiciste ${which} con menos peso que los ${fmtW(t.weight)} kg del plan`}: con esta base, la semana que viene vas con ${fmtW(t.weight)} kg y desde ahí seguís avanzando.` }
+      : { tone: 'a', title: `La semana que viene: ${fmtW(t.weight)} kg (hoy usaste ${fmtW(lw)})`,
+          text: `Hoy bajaste el peso en ${which}. La semana que viene volvés a los ${fmtW(t.weight)} kg del plan y seguís desde ahí.` };
   }
   if (model === 'lineal') {
     if (hit) return { tone: 'g', title: '¡Superado! La semana que viene sube el peso', text: `Completaste ${t.sets}×${t.reps} con ${fmtW(w)} kg.` };
@@ -709,14 +711,14 @@ export function liveVerdict(level: Level, model: Model, t: Target, reps: (number
         ? { tone: 'g', title: `¡Techo cerrado!${nextW}`, text: `Hiciste ${t.sets}×${need}: subís y volvés a ${t.reps} reps.` }
         : { tone: 'g', title: `¡Alcanza para subir!${nextW}`, text: `Cerraste ${okSets.length} de ${t.sets} series${plainTop < okSets.length ? ` (contando la${okSets.length - plainTop > 1 ? 's' : ''} que hiciste con más peso)` : ''}. Subís el peso y volvés a ${t.reps} reps.` };
     }
-    const lightTxt = light ? ` Las ${light === 1 ? 'reps de la serie' : `reps de las ${light} series`} con menos peso no cuentan.` : '';
+    const lightTxt = light ? ` Para subir se miran las series hechas con ${fmtW(w)} kg.` : '';
     const gained = prevBySet ? repsGained(bySetOf(atW), prevBySet) : 0;
     if (gained > 0) return { tone: 'i', title: `+${gained} rep${gained > 1 ? 's' : ''} con ${fmtW(w)} kg. Seguís con ese peso`, text: `Cuando cierres ${closeTxt(t.sets, need)}, sube el peso.${lightTxt}` };
     if (light && light === done.length) {
       const lw = Math.max(...done.map((x) => x.w));
-      return { tone: 'a', title: `La semana que viene: ${fmtW(w)} kg (hoy usaste ${fmtW(lw)})`, text: `Hiciste todas las series con menos peso que los ${fmtW(w)} kg pautados, y esas reps no cuentan. La semana que viene volvés a ${fmtW(w)} kg y sumás reps desde ahí.` };
+      return { tone: 'a', title: `La semana que viene: ${fmtW(w)} kg (hoy usaste ${fmtW(lw)})`, text: `Hoy entrenaste con ${fmtW(lw)} kg y el plan pedía ${fmtW(w)}. La semana que viene volvés a ${fmtW(w)} kg y desde ahí sumás reps.` };
     }
-    if (light) return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Bajaste el peso en ${light === 1 ? '1 serie' : `${light} series`} y esas reps no cuentan. Para avanzar, sumá reps con ${fmtW(w)} kg.` };
+    if (light) return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Bajaste el peso en ${light === 1 ? '1 serie' : `${light} series`}: para subir se miran las series hechas con ${fmtW(w)} kg. Seguí sumando reps con ese peso.` };
     return { tone: 'a', title: `Seguís con ${fmtW(w)} kg`, text: `Sumá reps hasta cerrar ${closeTxt(t.sets, need)}.` };
   }
   if (hit) return lastWaveStep
